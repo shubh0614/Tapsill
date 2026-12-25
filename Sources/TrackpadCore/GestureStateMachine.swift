@@ -108,7 +108,8 @@ public final class GestureStateMachine {
         default:
             guard gate() else { state = .cancelled; return [] }
         }
-        if touches.contains(where: { $0.majorAxis > config.maxPalmMajorAxis }) {
+        // Two fingers with one id would be bad data from the driver; the code below relies on them being distinct.
+        if touches.contains(where: { $0.majorAxis > config.maxPalmMajorAxis }) || Set(touches.map(\.id)).count < touches.count {
             state = .cancelled
             return []
         }

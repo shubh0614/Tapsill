@@ -50,6 +50,15 @@ final class GestureStateMachineTests: XCTestCase {
         XCTAssertEqual(frame([(118, 40)]), [])
     }
 
+    func testRepeatedFingerIdIsIgnored() {
+        config.gestures.windowSnapping = true
+        let twins = [Touch(id: 1, x: 40, y: 40), Touch(id: 1, x: 80, y: 40)]
+        for step in 1...3 {
+            XCTAssertEqual(machine.process(twins, time: Double(step) / 100, config: config, gate: { true }, typing: { false }), [])
+        }
+        XCTAssertFalse(machine.isCapturing)
+    }
+
     func testMovingInwardFromRimIsReleased() {
         frame([(118, 37)])
         XCTAssertEqual(frame([(110, 37)]), [])

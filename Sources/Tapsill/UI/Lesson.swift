@@ -111,6 +111,18 @@ enum Lesson: Hashable {
         return hold.isEmpty ? text.prefix(1).uppercased() + text.dropFirst() : hold + text
     }
 
+    static let talkLimit = "If Tapsill crashes or is force quit while you talk, the microphone stays on."
+
+    /// What the gesture can't do, if there's something to know.
+    func limits(_ config: Config) -> String? {
+        if self == .talk { return Self.talkLimit }
+        if slider(config)?.action == .pressKeys {
+            return "\(KeyCombo.repeats) \(KeyCombo.limits) Edges and dials press shortcuts only with an activation key, not when it’s set to Always on."
+        }
+        if case .pressKeys = quickAction(config) { return KeyCombo.limits }
+        return nil
+    }
+
     init?(_ event: GestureEvent) {
         switch event {
         case .slideBegan(let edge): self = .edge(edge)

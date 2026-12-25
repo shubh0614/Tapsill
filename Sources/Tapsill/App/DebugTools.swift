@@ -44,6 +44,9 @@ enum DebugTools {
         measure("never opened")
         PreferencesWindow.show(.tutorial)
         measure("open")
+        settings()?.miniaturize(nil)
+        measure("minimized")
+        settings()?.deminiaturize(nil)
         NSApp.hide(nil)
         measure("hidden")
         PreferencesWindow.show(.tutorial)
@@ -126,7 +129,7 @@ enum DebugTools {
         print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
         // Record ⇧⌘K the way a user would, then check Escape cancels.
         var recorded: [String] = []
-        for (code, flags) in [(40, [.command, .shift]), (53, []), (124, .control)] as [(UInt16, NSEvent.ModifierFlags)] {
+        for (code, flags) in [(40, [.command, .shift]), (53, []), (124, .control), (71, [])] as [(UInt16, NSEvent.ModifierFlags)] {
             ShortcutRecorder.shared.start(UUID()) { recorded.append($0.title) }
             NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
                                              characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
@@ -301,6 +304,9 @@ enum DebugTools {
             render(TutorialTab(selection: lesson).environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
                 .background(.background), folder.appending(path: "keys-tutorial-\(name).png"))
         }
+        state.config.activationModifier = .alwaysOn
+        render(MapTab().environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height).background(.background),
+               folder.appending(path: "keys-always-on.png"))
         state.config = Config()
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)

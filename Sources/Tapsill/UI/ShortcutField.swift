@@ -2,6 +2,9 @@ import SwiftUI
 import TrackpadCore
 
 extension KeyCombo {
+    static let limits = "Shortcuts macOS keeps for itself, such as ⌘Tab, can’t be recorded."
+    static let repeats = "Repeats as you keep moving, so avoid shortcuts such as ⌘W that shouldn’t run several times."
+
     var title: String {
         let symbols: [Modifier: String] = [.control: "⌃", .option: "⌥", .shift: "⇧", .command: "⌘"]
         return Modifier.allCases.filter(modifiers.contains).map { symbols[$0]! }.joined() + name
@@ -14,9 +17,11 @@ extension KeyCombo {
         103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
     ]
 
-    init?(_ event: NSEvent) {
-        let typed = event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
-        guard let name = Self.names[event.keyCode] ?? (typed.isEmpty ? nil : typed) else { return nil }
+    init(_ event: NSEvent) {
+        // Keys such as Clear type an invisible character.
+        let typed = (event.characters(byApplyingModifiers: []) ?? "").uppercased()
+        let visible = !typed.isEmpty && typed.unicodeScalars.allSatisfy { !$0.properties.isWhitespace && ![.control, .privateUse, .format].contains($0.properties.generalCategory) }
+        let name = Self.names[event.keyCode] ?? (visible ? typed : "Key \(event.keyCode)")
         let flags: [(NSEvent.ModifierFlags, Modifier)] = [(.control, .control), (.option, .option), (.shift, .shift), (.command, .command)]
         self.init(Set(flags.filter { event.modifierFlags.contains($0.0) }.map(\.1)), code: event.keyCode, name: name)
     }
@@ -38,7 +43,7 @@ final class ShortcutRecorder {
                 let combo = KeyCombo(event)
                 self.stop()
                 // Escape alone cancels.
-                if let combo, combo.code != 53 || !combo.modifiers.isEmpty { done(combo) }
+                if combo.code != 53 || !combo.modifiers.isEmpty { done(combo) }
             }
             return nil
         }
@@ -86,5 +91,6 @@ struct SliderShortcuts: View {
     var body: some View {
         ShortcutField(title: ways.more, combo: binding.inverted ? $binding.less : $binding.more)
         ShortcutField(title: ways.less, combo: binding.inverted ? $binding.more : $binding.less)
+        Text(KeyCombo.repeats + " " + KeyCombo.limits).font(.callout).foregroundStyle(.secondary)
     }
 }

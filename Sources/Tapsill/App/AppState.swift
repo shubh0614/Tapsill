@@ -320,6 +320,7 @@ final class AppState {
             let steps = Int(session.raw * 16)
             guard steps != 0 else { return }
             session.raw -= Double(steps) / 16
+            if action == .pressKeys, (steps > 0 ? session.binding.more : session.binding.less) == nil { return }   // no click for doing nothing
             for _ in 0..<abs(steps) {
                 switch (action, steps > 0) {
                 case (.undo, true): InputSynthesisController.command("z", shift: true)

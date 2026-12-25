@@ -47,15 +47,18 @@ struct TutorialTab: View {
     private var detail: some View {
         VStack(alignment: .leading, spacing: 16) {
             // Stops when the window isn't in use, to save power. With Reduce Motion it stays on one telling frame.
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || windowState == .inactive)) { time in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || windowState != .key)) { time in
                 let elapsed = max(time.date.timeIntervalSince(started), 0)
                 LessonDemo(lesson: selection, config: state.config,
-                           progress: reduceMotion || windowState == .inactive ? LessonDemo.still(selection) : elapsed.truncatingRemainder(dividingBy: Self.duration) / Self.duration)
+                           progress: reduceMotion || windowState != .key ? LessonDemo.still(selection) : elapsed.truncatingRemainder(dividingBy: Self.duration) / Self.duration)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(selection.title(state.config)).font(.title2.weight(.semibold))
                 Text(selection.steps(state.config)).fixedSize(horizontal: false, vertical: true)
+                if let limits = selection.limits(state.config) {
+                    Text(limits).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             obstacle
 

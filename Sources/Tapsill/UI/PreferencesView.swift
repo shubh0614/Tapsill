@@ -26,7 +26,7 @@ struct MapTab: View {
                     Section(corner.title) {
                         QuickActionPicker("Tap", action: Binding(get: { state.config.corner(corner) }, set: { state.config.corners[corner] = $0 }))
                         if state.config.corner(corner) == .toggleMicMute, state.config.activationModifier != .alwaysOn {
-                            Text("While muted, hold this corner to talk and lift to mute again.").foregroundStyle(.secondary)
+                            Text("While muted, hold this corner to talk and lift to mute again. \(Lesson.talkLimit)").foregroundStyle(.secondary)
                         }
                     }
                 case .center:
@@ -35,6 +35,7 @@ struct MapTab: View {
             }
             .formStyle(.grouped)
         }
+        .onChange(of: selection) { ShortcutRecorder.shared.stop() }   // or it would save to the zone chosen before
         // Live dots only while this window is the one in use.
         .onChange(of: windowState, initial: true) { TouchMonitor.shared.isLive = windowState == .key }
         .onDisappear { TouchMonitor.shared.isLive = false }
@@ -42,6 +43,7 @@ struct MapTab: View {
 }
 
 struct SliderBindingEditor: View {
+    @Environment(AppState.self) private var state
     @Binding var binding: SliderBinding
     var gesture: String
     var ways: (more: String, less: String)
@@ -51,6 +53,10 @@ struct SliderBindingEditor: View {
             ForEach(ContinuousAction.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         if binding.action == .pressKeys { SliderShortcuts(binding: $binding, ways: ways) }
+        if binding.action.needsKey, state.config.activationModifier == .alwaysOn {
+            Label("This is off while the activation key is set to Always on, so a resting palm can’t set it off. Choose a key in Safety & Feel.", systemImage: "exclamationmark.triangle")
+        }
+        if !binding.action.hasLevel, binding.action != .none { AccessNote() }
         if binding.action != .none {
             LabeledContent("Sensitivity") {
                 Slider(value: $binding.sensitivity, in: 0.25...3) { Text("Sensitivity") } minimumValueLabel: { Text("Low") } maximumValueLabel: { Text("High") }
@@ -66,6 +72,21 @@ struct SliderBindingEditor: View {
                 }
             }
             if binding.action != .pressKeys { Toggle("Reverse direction", isOn: $binding.inverted) }
+        }
+    }
+}
+
+/// Shown where an action sends keys, which macOS drops without access.
+struct AccessNote: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        if !state.hasAccessibility {
+            LabeledContent {
+                Button("Set Up…") { PreferencesWindow.show(.general) }
+            } label: {
+                Label("This needs Accessibility access.", systemImage: "hand.raised")
+            }
         }
     }
 }
@@ -95,7 +116,10 @@ struct QuickActionPicker: View {
         case .runShortcut(let name):
             TextField("Shortcut name", text: Binding(get: { name }, set: { action = .runShortcut($0) }),
                       prompt: Text("Exactly as it appears in Shortcuts"))
-        case .pressKeys(let combo): ShortcutField(title: "Shortcut", combo: Binding(get: { combo }, set: { action = .pressKeys($0) }))
+        case .pressKeys(let combo):
+            ShortcutField(title: "Shortcut", combo: Binding(get: { combo }, set: { action = .pressKeys($0) }))
+            Text(KeyCombo.limits).font(.callout).foregroundStyle(.secondary)
+            AccessNote()
         default: EmptyView()
         }
     }
@@ -110,6 +134,8 @@ struct QuickActionPicker: View {
     }
 
     private func select(_ kind: Kind) {
+        // Choosing the same item again must not erase the recorded keys or the shortcut's name.
+        if kind == self.kind, kind != .app { return }
         switch kind {
         case .simple(let choice): action = choice
         case .keys: action = .pressKeys(nil)
@@ -301,6 +327,7 @@ private struct ProfileEditor: View {
                 Picker(edge.title, selection: Binding(
                     get: { profile.edges?[edge]?.action },
                     set: { action in
+                        if let action, action == profile.edges?[edge]?.action { return }   // keeps recorded shortcuts
                         var binding = main.edge(edge)
                         if let action { binding.action = action }
                         profile.edges = Self.changed(profile.edges, edge, action == nil ? nil : binding)
@@ -331,7 +358,7 @@ private struct ProfileEditor: View {
     @ViewBuilder private func quick(_ title: String, _ main: QuickAction, _ selection: Binding<QuickAction?>) -> some View {
         let combo: KeyCombo?? = if case .pressKeys(let combo)? = selection.wrappedValue { combo } else { nil }
         // Every recorded shortcut counts as the same menu choice.
-        Picker(title, selection: Binding(get: { combo == nil ? selection.wrappedValue : .pressKeys(nil) }, set: { selection.wrappedValue = $0 })) {
+        Picker(title, selection: Binding(get: { combo == nil ? selection.wrappedValue : .pressKeys(nil) }, set: { if combo == nil || $0 != .pressKeys(nil) { selection.wrappedValue = $0 } })) {
             Text("Main setting (\(main.title))").tag(QuickAction?.none)
             Divider()
             ForEach(QuickAction.choices, id: \.self) { Text($0.title).tag(Optional($0)) }

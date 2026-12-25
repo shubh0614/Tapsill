@@ -53,7 +53,7 @@ While your microphone is muted, rest a finger on the microphone corner to talk. 
 
 <img src="docs/images/talk.gif" width="380" alt="Resting a finger on the top-left corner turns the microphone on until the finger lifts">
 
-The microphone is also muted again if Tapsill quits, your Mac goes to sleep, or you switch to an excluded app while talking.
+The microphone is also muted again if Tapsill quits, your Mac goes to sleep, or you switch to an excluded app while talking. If Tapsill crashes or is force quit while you're talking, the microphone stays on.
 
 ### Tap with more fingers
 
@@ -79,7 +79,14 @@ Any corner, TipTap, edge or dial can press a shortcut you choose. Pick **Press a
 
 <img src="docs/images/settings-shortcuts.png" width="600" alt="Right edge set to press Command-equals when sliding up and Command-minus when sliding down">
 
-With app profiles, the same corner can press a different shortcut in each app. Shortcuts that macOS keeps for itself, such as ⌘Tab, can't be recorded.
+With app profiles, the same corner can press a different shortcut in each app.
+
+**Limits**
+
+- Shortcuts that macOS keeps for itself, such as ⌘Tab, can't be recorded.
+- Edges and dials repeat the shortcut, so avoid ones such as ⌘W that shouldn't run several times.
+- Edges and dials press shortcuts only with an activation key, not when it's set to **Always on**, so a resting palm can't set them off.
+- Pressing shortcuts needs Accessibility access.
 
 ### Collect several screenshots
 
