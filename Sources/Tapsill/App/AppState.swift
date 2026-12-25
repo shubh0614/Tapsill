@@ -393,6 +393,7 @@ final class AppState {
             } finished: { text in
                 done = true
                 self.showHUD("text.viewfinder", text == nil ? "No text found" : "Text copied")
+                if text != nil { self.lastGesture = (.copyText, Date()) }
             }
         case .lockScreen: worked = InputSynthesisController.lockScreen()
         case .previousTab: InputSynthesisController.switchTab(forward: false)
@@ -424,6 +425,7 @@ final class AppState {
             case .collected(let count): "\(count) screenshots in the clipboard"
             }
             self.showHUD("photo.on.rectangle", text)
+            if case .collected(2...) = outcome { self.lastGesture = (.collect, Date()) }
         }
     }
 

@@ -127,6 +127,13 @@ enum DebugTools {
         let muted = AudioController.isMuted(.output) == true   // writing a level would unmute
         print("volume", volume as Any, "write", muted ? "skipped" : volume.map { AudioController.setVolume($0) } as Any)
         print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
+        let began = clock()
+        for _ in 0..<20 { _ = ShortcutPresets.sections() }
+        print("preset list takes", String(format: "%.1f ms", Double(clock() - began) / Double(CLOCKS_PER_SEC) / 20 * 1000))
+        for section in ShortcutPresets.sections() { print("presets", section.title + ":", section.presets.map { "\($0.name) \($0.combo.title)" }.joined(separator: ", ")) }
+        let custom = ShortcutPresets.sections(system: ["64": ["enabled": false], "32": ["enabled": true, "value": ["parameters": [109, 46, 1 << 19 | 1 << 20]]],
+                                                       "36": ["enabled": true, "value": ["parameters": [65535, 65535, 0]]], "79": ["enabled": true]])[0].presets
+        print("presets after changes in Keyboard settings:", custom.prefix(4).map { "\($0.name) \($0.combo.title)" })
         // Record ⇧⌘K the way a user would, then check Escape cancels.
         var recorded: [String] = []
         for (code, flags) in [(40, [.command, .shift]), (53, []), (124, .control), (71, [])] as [(UInt16, NSEvent.ModifierFlags)] {
@@ -203,6 +210,7 @@ enum DebugTools {
             ("volume", .edge(.right)), ("brightness", .edge(.left)), ("keyboard-light", .edge(.top)), ("undo", .edge(.bottom)),
             ("mute-mic", .corner(.topLeft)), ("talk", .talk), ("screenshot", .corner(.bottomRight)), ("middle-click", .middleClick),
             ("next-tab", .tipTap(.right)), ("dial", .dial(2)), ("window-left", .window(.left)), ("window-close", .window(.pinchIn)),
+            ("collect", .collect), ("copy-text", .copyText), ("shortcut", .shortcuts),
         ]
         for (name, lesson) in lessons {
             let frames = 60, url = folder.appending(path: "\(name).gif")
@@ -300,7 +308,7 @@ enum DebugTools {
             render(tab.view.environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height).background(.background),
                    folder.appending(path: "keys-\(tab.rawValue).png"))
         }
-        for (name, lesson) in [("edge", Lesson.edge(.right)), ("corner", .corner(.topLeft))] {
+        for (name, lesson) in [("edge", Lesson.edge(.right)), ("corner", .corner(.topLeft)), ("collect", .collect), ("text", .copyText), ("own", .shortcuts)] {
             render(TutorialTab(selection: lesson).environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
                 .background(.background), folder.appending(path: "keys-tutorial-\(name).png"))
         }

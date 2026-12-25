@@ -2,7 +2,7 @@ import SwiftUI
 import TrackpadCore
 
 extension KeyCombo {
-    static let limits = "Shortcuts macOS keeps for itself, such as ⌘Tab, can’t be recorded."
+    static let limits = "Shortcuts macOS keeps for itself, such as ⌘Tab, can’t be recorded, but many others are listed under Choose."
     static let repeats = "Repeats as you keep moving, so avoid shortcuts such as ⌘W that shouldn’t run several times."
 
     var title: String {
@@ -10,7 +10,7 @@ extension KeyCombo {
         return Modifier.allCases.filter(modifiers.contains).map { symbols[$0]! }.joined() + name
     }
 
-    private static let names: [UInt16: String] = [
+    static let names: [UInt16: String] = [
         36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌤", 117: "⌦", 115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
         123: "←", 124: "→", 125: "↓", 126: "↑",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10",
@@ -56,7 +56,7 @@ final class ShortcutRecorder {
     }
 }
 
-/// Click, then press the keys.
+/// Choose a standard shortcut, or click Record and press the keys.
 struct ShortcutField: View {
     let title: String
     @Binding var combo: KeyCombo?
@@ -67,6 +67,21 @@ struct ShortcutField: View {
     var body: some View {
         let recording = recorder.field == id
         LabeledContent(title) {
+            Menu("Choose") {
+                ForEach(ShortcutPresets.sections(), id: \.title) { section in
+                    Menu(section.title) {
+                        ForEach(section.presets) { preset in
+                            Button("\(preset.name)  \(preset.combo.title)") {
+                                recorder.stop()
+                                combo = preset.combo
+                            }
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+            .help("Choose a standard macOS shortcut")
+            .accessibilityLabel("Choose a standard shortcut for \(title)")
             Button { recording ? recorder.stop() : recorder.start(id) { combo = $0 } } label: {
                 Text(recording ? "Press the keys…" : combo?.title ?? "Record Shortcut").frame(minWidth: 110)
             }

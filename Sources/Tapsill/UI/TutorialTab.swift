@@ -12,6 +12,7 @@ struct TutorialTab: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            ScrollViewReader { list in
             List(selection: Binding(get: { selection }, set: { if let lesson = $0 { selection = lesson } } as (Lesson?) -> Void)) {
                 ForEach(Lesson.sections, id: \.title) { section in
                     Section(section.title) {
@@ -21,6 +22,8 @@ struct TutorialTab: View {
             }
             .listStyle(.sidebar)
             .frame(width: 204)
+            .onChange(of: selection) { list.scrollTo(selection) }   // Next can move past the visible rows
+            }
             Divider()
             detail
         }
@@ -92,14 +95,28 @@ struct TutorialTab: View {
         case nil:
             if selection == .key {
                 EmptyView()
+            } else if selection == .collect, !state.config.collectScreenshots {
+                notice("This is turned off.") {
+                    Button("Turn On") { state.config.collectScreenshots = true }
+                }
+            } else if [.collect, .copyText].contains(selection), !state.hasScreenRecording {
+                notice("This needs Screen Recording access.") {
+                    Button("Set Up…") { PreferencesWindow.show(.general) }
+                }
             } else if !state.hasAccessibility, selection.needsAccessibility(state.config) {
                 notice("This gesture needs Accessibility access.") {
                     Button("Set Up…") { PreferencesWindow.show(.general) }
                 }
+            } else if selection == .shortcuts {
+                Button("Choose an Area…") { PreferencesWindow.show(.map) }
             } else if done.contains(selection) {
                 Label("That worked", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Label("Try it now on your trackpad", systemImage: "hand.point.up.left").foregroundStyle(.secondary)
+                if selection == .copyText {
+                    Button("Try It Now") { state.perform(.screenshotText) }
+                } else {
+                    Label("Try it now on your trackpad", systemImage: "hand.point.up.left").foregroundStyle(.secondary)
+                }
             }
         }
     }

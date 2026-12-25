@@ -14,7 +14,7 @@ struct LessonDemo: View {
         VStack(spacing: 16) {
             trackpad
             HStack(spacing: 16) {
-                if config.activationModifier != .alwaysOn { keycap }
+                if config.activationModifier != .alwaysOn, lesson != .copyText { keycap }
                 result.frame(maxWidth: .infinity, minHeight: 84)
             }
         }
@@ -23,7 +23,11 @@ struct LessonDemo: View {
 
     /// The most telling moment, for a still picture.
     static func still(_ lesson: Lesson) -> Double {
-        if case .window = lesson { 0.7 } else { 0.56 }
+        switch lesson {
+        case .window: 0.7
+        case .collect: 0.72
+        default: 0.56
+        }
     }
 
     // MARK: Timing
@@ -39,10 +43,14 @@ struct LessonDemo: View {
     private var sweep: Double { phase(0.25, 0.55) - 0.6 * phase(0.6, 0.78) }
     private var tapDone: Bool { progress > 0.44 }
 
+    /// Three taps, so the set can be seen growing.
+    private static let collectTaps = [0.2, 0.42, 0.64]
+    private var collected: Int { Self.collectTaps.filter { progress > $0 + 0.05 }.count }
+
     /// Where a movement starts, so a still frame also shows its direction.
     private var startingFingers: [Finger] {
         switch lesson {
-        case .edge, .dial, .window: fingers.isEmpty ? [] : LessonDemo(lesson: lesson, config: config, progress: 0.2).fingers
+        case .edge, .dial, .window, .copyText: fingers.isEmpty ? [] : LessonDemo(lesson: lesson, config: config, progress: 0.2).fingers
         default: []
         }
     }
@@ -74,6 +82,14 @@ struct LessonDemo: View {
         case .corner(let corner):
             guard tapping || ripple != nil else { return [] }
             return [cornerFinger(corner, ripple)]
+        case .collect:
+            guard let tap = Self.collectTaps.last(where: { progress > $0 }), progress < tap + 0.18 else { return [] }
+            return [cornerFinger(shownCorner, (progress - tap) / 0.18)]
+        case .copyText:
+            guard (0.18...0.62).contains(progress) else { return [] }
+            return [Finger(x: 0.3 + 0.4 * phase(0.25, 0.55), y: 0.66 - 0.32 * phase(0.25, 0.55))]
+        case .shortcuts:
+            return ripple == nil ? [] : [cornerFinger(shownCorner, ripple)]
         case .talk:
             return touching ? [cornerFinger(Lesson.talkCorner(config) ?? .topLeft, nil)] : []
         case .middleClick:
@@ -105,6 +121,11 @@ struct LessonDemo: View {
         }
     }
 
+    /// The corner a feature uses, or a likely one if it isn't assigned.
+    private var shownCorner: Corner {
+        lesson == .shortcuts ? .topRight : Lesson.corner(for: .screenshotAreaToClipboard, config) ?? .bottomRight
+    }
+
     private func cornerFinger(_ corner: Corner, _ ripple: Double?) -> Finger {
         let rim = config.rimWidthPercent * 0.7
         let rimY = rim * TouchMonitor.shared.surface.width / TouchMonitor.shared.surface.height
@@ -123,7 +144,7 @@ struct LessonDemo: View {
                     zone(TrackpadMapView.frame(edge, size, rim, corner), lit: lesson == .edge(edge) || lesson == .key && keyDown)
                 }
                 ForEach(Corner.allCases, id: \.self) { item in
-                    zone(TrackpadMapView.frame(item, size, corner), lit: lesson == .corner(item) || lesson == .talk && item == (Lesson.talkCorner(config) ?? .topLeft) || lesson == .key && keyDown)
+                    zone(TrackpadMapView.frame(item, size, corner), lit: lesson == .corner(item) || lesson == .talk && item == (Lesson.talkCorner(config) ?? .topLeft) || [.collect, .shortcuts].contains(lesson) && item == shownCorner || lesson == .key && keyDown)
                 }
                 ForEach(Array(startingFingers.enumerated()), id: \.offset) { _, finger in
                     Circle().strokeBorder(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
@@ -169,6 +190,12 @@ struct LessonDemo: View {
     @ViewBuilder private var result: some View {
         if case .window(let gesture) = lesson {
             miniScreen(gesture)
+        } else if lesson == .collect {
+            pictures
+        } else if lesson == .copyText {
+            page
+        } else if lesson == .shortcuts {
+            keys
         } else if lesson == .key {
             Text(keyDown ? "Gestures are on" : "Normal trackpad").font(.callout.weight(.medium))
         } else if lesson == .talk {
@@ -184,6 +211,50 @@ struct LessonDemo: View {
             }
         } else {
             indicator(HUDContent(symbol: lesson.symbol(config), text: lesson.title(config)), shown: tapDone && lesson.quickAction(config) != QuickAction.none)
+        }
+    }
+
+    private var pictures: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    Image(systemName: "photo.fill").font(.system(size: 18))
+                        .foregroundStyle([Color.orange, .teal, .indigo][index])
+                        .frame(width: 50, height: 34)
+                        .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+                        .opacity(index < collected ? 1 : 0.15)
+                }
+            }
+            Text(collected == 0 ? "Clipboard" : "\(collected) in the clipboard").font(.callout.weight(.medium)).monospacedDigit()
+        }
+    }
+
+    private var page: some View {
+        let drag = phase(0.25, 0.55)
+        return VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Meeting moved")
+                Text("to 4:30 PM")
+            }
+            .font(.system(size: 12, weight: .medium))
+            .frame(width: 130, height: 46)
+            .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(alignment: .topLeading) {
+                Rectangle().fill(Color.accentColor.opacity(0.25)).overlay(Rectangle().strokeBorder(Color.accentColor))
+                    .frame(width: 118 * drag, height: 38 * drag).offset(x: 6, y: 4)
+                    .opacity(progress > 0.62 ? 0 : 1)
+            }
+            Label("Text copied", systemImage: "checkmark").font(.callout.weight(.medium)).opacity(progress > 0.62 ? 1 : 0)
+        }
+    }
+
+    private var keys: some View {
+        HStack(spacing: 8) {
+            ForEach(["⌘", "T"], id: \.self) { key in
+                Text(key).font(.system(size: 16, weight: .medium)).frame(width: 40, height: 40)
+                    .background(tapDone && progress < 0.7 ? AnyShapeStyle(Color.accentColor.opacity(0.35)) : AnyShapeStyle(.primary.opacity(0.08)), in: RoundedRectangle(cornerRadius: 8))
+            }
+            Text("New tab").font(.callout.weight(.medium)).opacity(tapDone ? 1 : 0.3)
         }
     }
 

@@ -75,7 +75,16 @@ Two fingers control volume and three control brightness. Swipe left or right to 
 
 ### Use your own keyboard shortcuts
 
-Any corner, TipTap, edge or dial can press a shortcut you choose. Pick **Press a keyboard shortcut** (**Keyboard shortcuts** for edges and dials), click **Record Shortcut** and press the keys. Edges and dials take one shortcut for each direction, and repeat it as you keep moving.
+Any corner, TipTap, edge or dial can press a shortcut you choose. Pick **Press a keyboard shortcut** (**Keyboard shortcuts** for edges and dials), then either:
+
+- click **Choose** and pick from almost 60 standard macOS shortcuts, such as Spotlight, Mission Control, Copy or New Tab, or
+- click **Record Shortcut** and press the keys.
+
+If you've changed or turned off a system shortcut in Keyboard settings, the list follows that.
+
+Edges and dials take one shortcut for each direction, and repeat it as you keep moving.
+
+<img src="docs/images/shortcut.gif" width="380" alt="Tapping a corner presses Command-T to open a new tab">
 
 <img src="docs/images/settings-shortcuts.png" width="600" alt="Right edge set to press Command-equals when sliding up and Command-minus when sliding down">
 
@@ -83,7 +92,7 @@ With app profiles, the same corner can press a different shortcut in each app.
 
 **Limits**
 
-- Shortcuts that macOS keeps for itself, such as ⌘Tab, can't be recorded.
+- Shortcuts that macOS keeps for itself, such as ⌘Tab, can't be recorded, but many others are listed under **Choose**.
 - Edges and dials repeat the shortcut, so avoid ones such as ⌘W that shouldn't run several times.
 - Edges and dials press shortcuts only with an activation key, not when it's set to **Always on**, so a resting palm can't set them off.
 - Pressing shortcuts needs Accessibility access.
@@ -92,11 +101,15 @@ With app profiles, the same corner can press a different shortcut in each app.
 
 Normally each screenshot replaces the last one. Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, click a thumbnail to copy just that one.
 
+<img src="docs/images/collect.gif" width="380" alt="Three screenshots join the clipboard one after another">
+
 <img src="docs/images/menu-collect.png" width="320" alt="Menu with three collected screenshots and buttons to copy them all or clear them">
 
 Up to 20 are kept. They're deleted when you clear them, turn this off or quit Tapsill.
 
 ### Copy text from the screen
+
+<img src="docs/images/copy-text.gif" width="380" alt="Dragging over a picture copies the words in it">
 
 Choose **Copy Text from an Area** in the menu, or assign it to a corner, then drag over anything on screen: a video, a picture or a window that won't let you select. The words go to your clipboard. Apple's text recognition does this on your Mac, so the picture is never uploaded, and it's deleted right after. The first time you use it after installing or updating, macOS needs about a minute to get ready. After that it's almost instant.
 
@@ -110,7 +123,7 @@ Click any zone of a trackpad drawn to scale and choose what it does, how sensiti
 
 ### Built-in tutorial
 
-Every gesture has an animated lesson based on your own settings. Try the gesture, and the lesson tells you when it worked.
+Every gesture and feature has an animated lesson based on your own settings. Try the gesture, and the lesson tells you when it worked.
 
 <img src="docs/images/settings-tutorial.png" width="600" alt="Tutorial tab with a list of lessons and an animated trackpad">
 
