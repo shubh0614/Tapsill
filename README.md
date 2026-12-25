@@ -29,7 +29,13 @@ Gestures respond only while the activation key is held, so scrolling, clicking a
 
 <img src="docs/images/undo.gif" width="380" alt="Sliding left along the bottom edge undoes several steps">
 
-Any edge can also zoom, or skip through media with the arrow keys. You feel small clicks as the level changes, and an indicator shows it on screen:
+Any edge can also zoom, or skip through media with the arrow keys.
+
+#### Levels you can feel
+
+You can tell the level without looking. As you slide, the trackpad clicks **once at 25%, twice at 50%, three times at 75%**, and four times at either end, with lighter clicks in between. You can choose simpler clicks, or none, for each edge.
+
+An indicator also shows the level on screen:
 
 <img src="docs/images/indicator.png" width="274" alt="On-screen indicator showing the volume at 62%">
 

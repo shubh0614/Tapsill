@@ -4,14 +4,25 @@ public enum ActivationModifier: String, Codable, CaseIterable, Sendable {
     case fn, control, option, rightCommand, controlOption, alwaysOn
 }
 
-public enum HapticStyle: String, Codable, CaseIterable, Sendable { case detents, limitsOnly, off }
+public enum HapticStyle: String, Codable, CaseIterable, Sendable {
+    case landmarks, detents, limitsOnly, off
+
+    /// The quarter (1, 2 or 3) passed or reached on the way from one level to the next, if any.
+    public static func quarter(from old: Float, to new: Float) -> Int? {
+        let passed = (1...3).filter { quarter in
+            let mark = Float(quarter) / 4
+            return old < mark && new >= mark || old > mark && new <= mark
+        }
+        return new > old ? passed.last : passed.first
+    }
+}
 public enum HUDPosition: String, Codable, CaseIterable, Sendable { case top, bottom }
 
 public struct SliderBinding: Codable, Equatable, Sendable {
     public var action: ContinuousAction
     public var sensitivity = 1.0
     public var inverted = false
-    public var haptic = HapticStyle.detents
+    public var haptic = HapticStyle.landmarks
 
     public init(_ action: ContinuousAction) { self.action = action }
 
@@ -21,7 +32,7 @@ public struct SliderBinding: Codable, Equatable, Sendable {
         action = try c.decode(ContinuousAction.self, forKey: .action)
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? 1
         inverted = try c.decodeIfPresent(Bool.self, forKey: .inverted) ?? false
-        haptic = try c.decodeIfPresent(HapticStyle.self, forKey: .haptic) ?? .detents
+        haptic = try c.decodeIfPresent(HapticStyle.self, forKey: .haptic) ?? .landmarks
     }
 }
 

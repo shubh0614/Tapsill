@@ -54,8 +54,14 @@ struct SliderBindingEditor: View {
                 Slider(value: $binding.sensitivity, in: 0.25...3) { Text("Sensitivity") } minimumValueLabel: { Text("Low") } maximumValueLabel: { Text("High") }
                     .labelsHidden().frame(width: 240)
             }
-            Picker("Haptics", selection: $binding.haptic) {
-                ForEach(HapticStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+            // Counting needs a level; other actions click once per step instead.
+            Picker(selection: Binding(get: { !binding.action.hasLevel && binding.haptic == .landmarks ? .detents : binding.haptic }, set: { binding.haptic = $0 })) {
+                ForEach(HapticStyle.allCases.filter { binding.action.hasLevel || $0 != .landmarks }, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text("Haptics")
+                if binding.haptic == .landmarks, binding.action.hasLevel {
+                    Text("One click at 25%, two at 50%, three at 75%, and four at either end.")
+                }
             }
             Toggle("Reverse direction", isOn: $binding.inverted)
         }

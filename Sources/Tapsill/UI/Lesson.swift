@@ -57,7 +57,7 @@ enum Lesson: Hashable {
         case .key: "Turns gestures on"
         case .edge(let edge): edge.title
         case .corner(let corner): corner.title
-        case .talk: "Rest on the microphone corner"
+        case .talk: "Microphone corner"
         case .middleClick: "Three-finger tap"
         case .tipTap(let side): "TipTap \(side == .left ? "left" : "right")"
         case .dial(let fingers): "\(fingers == 2 ? "Two" : "Three")-finger twist"
@@ -84,7 +84,7 @@ enum Lesson: Hashable {
     func steps(_ config: Config) -> String {
         let key = config.activationModifier
         let hold = key == .alwaysOn ? "" : "Hold \(key.title), then "
-        let text: String
+        var text: String
         switch self {
         case .key:
             return key == .alwaysOn
@@ -104,6 +104,9 @@ enum Lesson: Hashable {
             text = "place \(fingers == 2 ? "two" : "three") fingers and twist them like a knob. \(reversed ? "Counterclockwise" : "Clockwise") \(slider(config)!.action.directions.more)."
         case .window(.pinchIn): text = "with the pointer over a window’s title bar, pinch two fingers together. This presses ⌘W, which closes just the tab in some apps."
         case .window(let gesture): text = "with the pointer over a window’s title bar, swipe two fingers \(gesture)."
+        }
+        if let slider = slider(config), slider.action.hasLevel, slider.haptic == .landmarks, config.hapticsEnabled {
+            text += " You’ll feel one click at 25%, two at 50%, three at 75% and four at either end."
         }
         return hold.isEmpty ? text.prefix(1).uppercased() + text.dropFirst() : hold + text
     }

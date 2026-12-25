@@ -313,7 +313,7 @@ final class AppState {
                 session.steps += steps
                 showHUD(steps < 0 ? "arrow.uturn.backward" : "arrow.uturn.forward", ContinuousAction.undoStatus(session.steps))
             }
-            if config.hapticsEnabled, session.binding.haptic == .detents { HapticController.tap() }
+            if config.hapticsEnabled, [.landmarks, .detents].contains(session.binding.haptic) { HapticController.tap() }
             return
         }
 

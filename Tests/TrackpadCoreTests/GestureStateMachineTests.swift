@@ -185,6 +185,15 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(config.corner(.topLeft), .lockScreen)
     }
 
+    func testQuartersPassed() {
+        XCTAssertEqual(HapticStyle.quarter(from: 0.24, to: 0.25), 1)
+        XCTAssertEqual(HapticStyle.quarter(from: 0.51, to: 0.5), 2)
+        XCTAssertNil(HapticStyle.quarter(from: 0.5, to: 0.51), "already felt on arrival")
+        XCTAssertNil(HapticStyle.quarter(from: 0.3, to: 0.4))
+        XCTAssertEqual(HapticStyle.quarter(from: 0.1, to: 0.8), 3, "only the last one on a fast slide")
+        XCTAssertEqual(HapticStyle.quarter(from: 0.9, to: 0.1), 1)
+    }
+
     func testBadActionIsRejected() {
         XCTAssertThrowsError(try Config(json: Data(#"{"corners": {"topLeft": "explode"}}"#.utf8)))
     }

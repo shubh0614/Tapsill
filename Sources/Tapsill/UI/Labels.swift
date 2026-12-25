@@ -109,6 +109,7 @@ extension QuickAction {
 extension HapticStyle {
     var title: String {
         switch self {
+        case .landmarks: "Count the level"
         case .detents: "Clicks along the way"
         case .limitsOnly: "Only at 0% and 100%"
         case .off: "Off"
