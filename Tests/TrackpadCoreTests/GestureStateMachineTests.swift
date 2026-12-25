@@ -1,0 +1,153 @@
+import XCTest
+@testable import TrackpadCore
+
+final class GestureStateMachineTests: XCTestCase {
+    var config = Config()
+    var gate = true, typing = false
+    var machine = GestureStateMachine(surface: Surface(width: 122, height: 74))
+    var time = 0.0
+
+    @discardableResult
+    func frame(_ points: [(Double, Double)], after dt: Double = 0.01, major: Double = 8) -> [GestureEvent] {
+        time += dt
+        let touches = points.enumerated().map { Touch(id: Int32($0.offset), x: $0.element.0, y: $0.element.1, majorAxis: major) }
+        return machine.process(touches, time: time, config: config, gate: { self.gate }, typing: { self.typing })
+    }
+
+    func testRightEdgeSlideRaisesVolumeUntilGateReleased() {
+        frame([(118, 20)])
+        XCTAssertTrue(machine.isCapturing)
+        XCTAssertEqual(frame([(118, 23)]), [.slideBegan(.right)])
+        guard case .slideMoved(.right, let amount)? = frame([(118, 33)]).first else { return XCTFail() }
+        XCTAssertEqual(amount, 10 / (74 * 0.85), accuracy: 0.0001)
+        gate = false
+        XCTAssertEqual(frame([(118, 40)]), [])
+        XCTAssertFalse(machine.isCapturing)
+        gate = true
+        XCTAssertEqual(frame([(118, 50)]), [], "must lift before starting again")
+    }
+
+    func testInvertedSlide() {
+        config.edges[.left]!.inverted = true
+        frame([(3, 20)]); frame([(3, 23)])
+        guard case .slideMoved(.left, let amount)? = frame([(3, 30)]).first else { return XCTFail() }
+        XCTAssertLessThan(amount, 0)
+    }
+
+    func testNothingHappensWithoutGateOrWhileTyping() {
+        gate = false
+        frame([(118, 20)]); XCTAssertEqual(frame([(118, 40)]), []); XCTAssertFalse(machine.isCapturing); frame([])
+        gate = true; typing = true
+        frame([(118, 20)]); XCTAssertEqual(frame([(118, 40)]), []); XCTAssertFalse(machine.isCapturing)
+    }
+
+    func testSecondFingerAndPalmCancelSlide() {
+        frame([(118, 20)]); frame([(118, 23)])
+        XCTAssertEqual(frame([(118, 26), (60, 30)]), [])
+        XCTAssertFalse(machine.isCapturing)
+        frame([])
+        frame([(118, 20)], major: 20)
+        XCTAssertEqual(frame([(118, 40)]), [])
+    }
+
+    func testMovingInwardFromRimIsReleased() {
+        frame([(118, 37)])
+        XCTAssertEqual(frame([(110, 37)]), [])
+        XCTAssertFalse(machine.isCapturing)
+    }
+
+    func testDisabledEdgeIsLeftAlone() {
+        frame([(60, 2)])
+        XCTAssertFalse(machine.isCapturing)
+    }
+
+    func testCornerTapVersusHoldVersusSlide() {
+        frame([(120, 2)]); XCTAssertEqual(frame([], after: 0.1), [.corner(.bottomRight)])
+        frame([(120, 2)]); XCTAssertEqual(frame([], after: 0.4), [])
+        frame([(120, 72)]); XCTAssertEqual(frame([(110, 72)]), [.slideBegan(.top)])
+        frame([])
+        frame([(120, 72)]); XCTAssertEqual(frame([(120, 60)]), [.slideBegan(.right)])
+    }
+
+    func testThreeFingerTap() {
+        frame([(40, 40)]); frame([(40, 40), (60, 45)]); frame([(40, 40), (60, 45), (80, 40)])
+        XCTAssertTrue(machine.isCapturing)
+        frame([(40, 40), (60, 45)])
+        XCTAssertEqual(frame([]), [.middleClick])
+        frame([(40, 40), (60, 45), (80, 40)]); frame([(50, 40), (70, 45), (90, 40)])
+        XCTAssertEqual(frame([]), [], "a three-finger drag is not a tap")
+    }
+
+    func testTipTapsRepeatWhileAnchorRests() {
+        frame([(60, 40)]); frame([(60, 40)], after: 0.2)
+        frame([(60, 40), (80, 40)])
+        XCTAssertEqual(frame([(60, 40)], after: 0.08), [.tipTap(.right)])
+        frame([(60, 40)], after: 0.2)
+        frame([(60, 40), (40, 40)])
+        XCTAssertEqual(frame([(60, 40)], after: 0.08), [.tipTap(.left)])
+        XCTAssertEqual(frame([]), [])
+    }
+
+    func testTipTapWithTwoAnchors() {
+        frame([(50, 40), (65, 40)]); frame([(50, 40), (65, 40)], after: 0.2)
+        frame([(50, 40), (65, 40), (85, 40)])
+        XCTAssertEqual(frame([(50, 40), (65, 40)], after: 0.08), [.tipTap(.right)])
+    }
+
+    func testClockwiseDialIncreases() {
+        config.gestures.rotaryDials = true
+        func fingers(_ degrees: Double) -> [(Double, Double)] {
+            let a = degrees * .pi / 180
+            return [(60 + 20 * cos(a), 37 + 20 * sin(a)), (60 - 20 * cos(a), 37 - 20 * sin(a))]
+        }
+        frame(fingers(0)); frame(fingers(-6))
+        XCTAssertEqual(frame(fingers(-12)), [.dialBegan(fingers: 2)])
+        guard case .dialMoved(2, let amount)? = frame(fingers(-30)).first else { return XCTFail() }
+        XCTAssertEqual(amount, 0.1, accuracy: 0.0001)
+    }
+
+    func testWindowGesturesFireOnce() {
+        config.gestures.windowSnapping = true
+        frame([(50, 40), (70, 40)])
+        XCTAssertEqual(frame([(36, 40), (56, 40)]), [.window(.left)])
+        XCTAssertEqual(frame([(10, 40), (30, 40)]), [])
+        XCTAssertTrue(machine.isCapturing)
+        frame([])
+        frame([(40, 40), (80, 40)])
+        XCTAssertEqual(frame([(52, 40), (68, 40)]), [.window(.pinchIn)])
+    }
+
+    func testAlwaysOnNeverTakesTwoFingerScrolling() {
+        config.activationModifier = .alwaysOn
+        config.gestures.windowSnapping = true
+        config.gestures.rotaryDials = true
+        frame([(50, 40), (70, 40)])
+        XCTAssertEqual(frame([(36, 40), (56, 40)]), [])
+        XCTAssertFalse(machine.isCapturing)
+    }
+}
+
+final class ConfigTests: XCTestCase {
+    func testRoundTrip() throws {
+        var config = Config()
+        config.corners[.topLeft] = .openApp("com.apple.Safari")
+        config.appProfiles["a.b"] = AppProfile()
+        config.appProfiles["a.b"]!.tipTaps = [.left: .mediaPrevious]
+        XCTAssertEqual(try Config(json: config.json()), config)
+        XCTAssertEqual(config.resolved(for: "a.b").tipTap(.left), .mediaPrevious)
+        XCTAssertEqual(config.resolved(for: "a.b").tipTap(.right), .nextTab)
+    }
+
+    func testPartialFileKeepsDefaultsAndClamps() throws {
+        let json = #"{"rimWidthPercent": 9, "edges": {"left": {"action": "none"}}, "corners": {"topLeft": "lockScreen"}}"#
+        let config = try Config(json: Data(json.utf8))
+        XCTAssertEqual(config.rimWidthPercent, 0.16)
+        XCTAssertEqual(config.edge(.left).action, .none)
+        XCTAssertEqual(config.edge(.right).action, .systemVolume)
+        XCTAssertEqual(config.corner(.topLeft), .lockScreen)
+    }
+
+    func testBadActionIsRejected() {
+        XCTAssertThrowsError(try Config(json: Data(#"{"corners": {"topLeft": "explode"}}"#.utf8)))
+    }
+}

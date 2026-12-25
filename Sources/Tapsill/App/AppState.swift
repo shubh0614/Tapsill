@@ -1,0 +1,304 @@
+import AppKit
+import Observation
+import ServiceManagement
+import TrackpadCore
+
+@MainActor @Observable
+final class AppState {
+    static let shared = AppState()
+
+    var config: Config {
+        didSet {
+            guard config != oldValue else { return }
+            applyToEngine()
+            saveSoon()
+        }
+    }
+    private(set) var problem: String?
+    private(set) var pausedUntil: Date?
+    private(set) var frontApp: NSRunningApplication?
+
+    // Current hardware levels; nil means the device doesn't offer that control.
+    private(set) var volume: Float?
+    private(set) var brightness: Float?
+    private(set) var keyboardLight: Float?
+    private(set) var micMuted = false
+    private(set) var hasTrackpad = true
+
+    private(set) var hasAccessibility = false
+    private(set) var hasScreenRecording = false
+    private(set) var globeKeyIsQuiet = false
+
+    @ObservationIgnored private var resolved = Config()
+    @ObservationIgnored private var slider: SliderSession?
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var resumeTimer: Timer?
+
+    private struct SliderSession {
+        var binding: SliderBinding
+        var raw: Double
+        var applied: Float
+        var display: BrightnessController.Target?
+    }
+
+    private init() {
+        (config, problem) = ConfigStore.load()
+        refresh()
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        frontApp = NSWorkspace.shared.frontmostApplication
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                self.frontApp = app
+                self.applyToEngine()
+            }
+        }
+        AudioController.onDefaultDeviceChange { MainActor.assumeIsolated { self.refresh() } }
+        TouchEngine.shared.onEvent = { event in MainActor.assumeIsolated { self.handle(event) } }
+        TouchEngine.shared.onTouches = { touches, surface in
+            MainActor.assumeIsolated { TouchMonitor.shared.update(touches, surface) }
+        }
+        applyToEngine()
+        TouchEngine.shared.start()
+        if !TouchEngine.shared.isAvailable {
+            problem = "This version of macOS doesn’t provide the trackpad data this app needs, so gestures are off."
+        }
+    }
+
+    func stop() {
+        TouchEngine.shared.stop()
+        if saveTask != nil { save() }
+    }
+
+    func refresh() {
+        volume = AudioController.volume()
+        micMuted = AudioController.isMuted(.input) ?? false
+        brightness = BrightnessController.target(allowDDC: config.externalDisplayDDC).flatMap(BrightnessController.brightness)
+        keyboardLight = KeyboardLightController.brightness
+        hasTrackpad = !isActive || TouchEngine.shared.surface != nil
+        refreshPermissions()
+    }
+
+    func refreshPermissions() {
+        // Assign only on change so polling doesn't redraw the window.
+        if hasAccessibility != Permissions.accessibility { hasAccessibility.toggle() }
+        if hasScreenRecording != Permissions.screenRecording { hasScreenRecording.toggle() }
+        if globeKeyIsQuiet != Permissions.globeKeyIsQuiet { globeKeyIsQuiet.toggle() }
+    }
+
+    // MARK: Status
+
+    var isExcluded: Bool { frontApp?.bundleIdentifier.map(config.excludedBundleIDs.contains) ?? false }
+    var isActive: Bool { config.enabled && pausedUntil == nil && !isExcluded }
+
+    var status: String {
+        if !config.enabled { return "Off" }
+        if let pausedUntil { return "Paused until \(pausedUntil.formatted(date: .omitted, time: .shortened))" }
+        if !hasTrackpad { return "No trackpad found" }
+        let name = frontApp?.localizedName ?? "this app"
+        if isExcluded { return "Paused in \(name)" }
+        if let id = frontApp?.bundleIdentifier, config.appProfiles[id] != nil { return "Using the \(name) profile" }
+        return config.activationModifier == .alwaysOn ? "Always on" : "Hold \(config.activationModifier.title) to use"
+    }
+
+    func setEnabled(_ on: Bool) {
+        resume()
+        config.enabled = on
+    }
+
+    func pauseForAnHour() {
+        let end = Date().addingTimeInterval(3600)
+        pausedUntil = end
+        let timer = Timer(fire: end, interval: 0, repeats: false) { _ in MainActor.assumeIsolated { self.resume() } }
+        RunLoop.main.add(timer, forMode: .common)
+        resumeTimer = timer
+        applyToEngine()
+    }
+
+    func resume() {
+        resumeTimer?.invalidate()
+        resumeTimer = nil
+        pausedUntil = nil
+        applyToEngine()
+    }
+
+    private func applyToEngine() {
+        resolved = config.resolved(for: frontApp?.bundleIdentifier)
+        let (config, active) = (resolved, isActive)
+        TouchEngine.shared.update { $0.config = config; $0.active = active }
+    }
+
+    // MARK: Saving
+
+    private func saveSoon() {
+        saveTask?.cancel()
+        saveTask = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { save() }
+        }
+    }
+
+    private func save() {
+        saveTask = nil
+        do { try ConfigStore.save(config) } catch { problem = "Settings couldn’t be saved: \(error.localizedDescription)" }
+    }
+
+    func importConfig(from url: URL) {
+        do {
+            config = try Config(json: Data(contentsOf: url))
+            problem = nil
+        } catch {
+            problem = "“\(url.lastPathComponent)” isn’t a valid settings file, so nothing was changed."
+        }
+    }
+
+    func exportConfig(to url: URL) {
+        do { try config.json().write(to: url, options: .atomic) } catch { problem = "Export failed: \(error.localizedDescription)" }
+    }
+
+    /// On by default, but only from Applications (a build folder may vanish), and never again after the user turns it off.
+    func turnOnLaunchAtLoginOnce() {
+        let key = "didSetLaunchAtLogin"
+        guard !UserDefaults.standard.bool(forKey: key), Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
+        launchAtLogin = true
+        if SMAppService.mainApp.status == .enabled { UserDefaults.standard.set(true, forKey: key) }
+    }
+
+    var launchAtLogin: Bool {
+        get { access(keyPath: \.launchAtLogin); return SMAppService.mainApp.status == .enabled }
+        set {
+            withMutation(keyPath: \.launchAtLogin) {
+                do {
+                    try newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+                } catch { problem = "Launch at login couldn’t be changed: \(error.localizedDescription)" }
+            }
+        }
+    }
+
+    // MARK: Popover sliders
+
+    func setVolume(_ value: Float) { AudioController.setVolume(value); volume = value }
+    func setKeyboardLight(_ value: Float) { KeyboardLightController.setBrightness(value); keyboardLight = value }
+    func setBrightness(_ value: Float) {
+        guard let target = BrightnessController.target(allowDDC: config.externalDisplayDDC) else { return }
+        BrightnessController.setBrightness(value, target)
+        brightness = value
+    }
+
+    // MARK: Gestures
+
+    private func handle(_ event: GestureEvent) {
+        switch event {
+        case .slideBegan(let edge): beginSlider(resolved.edge(edge))
+        case .dialBegan(let fingers): beginSlider(fingers == 2 ? resolved.dials.twoFinger : resolved.dials.threeFinger)
+        case .slideMoved(_, let amount), .dialMoved(_, let amount): moveSlider(amount)
+        case .corner(let corner): perform(resolved.corner(corner))
+        case .tipTap(let side): perform(resolved.tipTap(side))
+        case .middleClick:
+            InputSynthesisController.middleClick()
+        case .window(let gesture): WindowController.perform(gesture)
+        }
+    }
+
+    private func beginSlider(_ binding: SliderBinding) {
+        var session = SliderSession(binding: binding, raw: 0, applied: 0)
+        var level: Float?
+        switch binding.action {
+        case .none: return
+        case .zoom, .mediaScrub: level = 0
+        case .systemVolume: level = AudioController.volume()
+        case .keyboardBacklight: level = KeyboardLightController.brightness
+        case .displayBrightness:
+            DDC.shared.invalidate()
+            session.display = BrightnessController.target(allowDDC: config.externalDisplayDDC)
+            level = session.display.flatMap(BrightnessController.brightness)
+        }
+        guard let level else {
+            slider = nil
+            return showHUD(binding.action.symbol, "\(binding.action.title) isn’t adjustable on this device")
+        }
+        session.raw = Double(level)
+        session.applied = level
+        slider = session
+        if binding.action.hasLevel { showHUD(binding.action.symbol, level: level) }
+    }
+
+    private func moveSlider(_ amount: Double) {
+        guard var session = slider else { return }
+        defer { slider = session }
+        let action = session.binding.action
+
+        guard action.hasLevel else {
+            session.raw += amount
+            let steps = Int(session.raw * 16)
+            guard steps != 0 else { return }
+            session.raw -= Double(steps) / 16
+            for _ in 0..<abs(steps) {
+                switch (action, steps > 0) {
+                case (.zoom, true): InputSynthesisController.command("=", "+")
+                case (.zoom, false): InputSynthesisController.command("-")
+                case (_, true): InputSynthesisController.key(124)                     // →
+                case (_, false): InputSynthesisController.key(123)                    // ←
+                }
+            }
+            if config.hapticsEnabled, session.binding.haptic == .detents { HapticController.tap() }
+            return
+        }
+
+        session.raw = min(max(session.raw + amount, 0), 1)
+        let step: Double = config.fineSteps ? 0.01 : 0.0625
+        let next = Float(min((session.raw / step).rounded() * step, 1))
+        guard next != session.applied else { return }
+        switch action {
+        case .systemVolume: setVolume(next)
+        case .keyboardBacklight: setKeyboardLight(next)
+        case .displayBrightness:
+            if let display = session.display { BrightnessController.setBrightness(next, display) }
+            brightness = next
+        default: break
+        }
+        if config.hapticsEnabled { HapticController.feedback(from: session.applied, to: next, style: session.binding.haptic) }
+        session.applied = next
+        showHUD(action.symbol, level: next)
+    }
+
+    func perform(_ action: QuickAction) {
+        var worked = true
+        switch action {
+        case .none: return
+        case .toggleMicMute:
+            guard let muted = AudioController.toggleMute(.input) else { return showHUD("mic.slash", "This microphone can’t be muted") }
+            micMuted = muted
+            showHUD(muted ? "mic.slash.fill" : "mic.fill", muted ? "Microphone muted" : "Microphone on")
+        case .toggleAudioMute:
+            guard let muted = AudioController.toggleMute(.output) else { return showHUD("speaker.slash", "This output can’t be muted") }
+            showHUD(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound muted" : "Sound on")
+        case .mediaPlayPause:
+            InputSynthesisController.media(.playPause)
+            showHUD("playpause.fill", "Play or pause")
+        case .mediaNext: InputSynthesisController.media(.next)
+        case .mediaPrevious: InputSynthesisController.media(.previous)
+        case .screenshotAreaToClipboard: worked = InputSynthesisController.copyScreenshot(selectingArea: true)
+        case .screenshotFullToClipboard: worked = InputSynthesisController.copyScreenshot(selectingArea: false)
+        case .lockScreen: worked = InputSynthesisController.lockScreen()
+        case .previousTab: InputSynthesisController.switchTab(forward: false)
+        case .nextTab: InputSynthesisController.switchTab(forward: true)
+        case .openApp(let id):
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            } else { worked = false }
+        case .runShortcut(let name):
+            worked = !name.isEmpty && InputSynthesisController.run("/usr/bin/shortcuts", ["run", name])
+        }
+        if !worked { showHUD("exclamationmark.triangle.fill", "\(action.title) didn’t work") }
+        if config.hapticsEnabled { HapticController.tap() }
+    }
+
+    private func showHUD(_ symbol: String, _ text: String? = nil, level: Float? = nil) {
+        if config.hudEnabled { FloatingHUD.shared.show(symbol: symbol, text: text, level: level, at: config.hudPosition) }
+    }
+}

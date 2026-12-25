@@ -1,0 +1,133 @@
+import AppKit
+import TrackpadCore
+
+/// SwiftUI has its own Edge; inside this app the name means a trackpad edge.
+typealias Edge = TrackpadCore.Edge
+
+extension ActivationModifier {
+    var title: String {
+        switch self {
+        case .fn: "fn"
+        case .control: "Control"
+        case .option: "Option"
+        case .rightCommand: "Right Command"
+        case .controlOption: "Control-Option"
+        case .alwaysOn: "Always on"
+        }
+    }
+}
+
+extension ContinuousAction {
+    /// Has a 0–100% level, as opposed to sending repeated steps.
+    var hasLevel: Bool { [.systemVolume, .displayBrightness, .keyboardBacklight].contains(self) }
+
+    var title: String {
+        switch self {
+        case .none: "Nothing"
+        case .systemVolume: "Volume"
+        case .displayBrightness: "Display brightness"
+        case .keyboardBacklight: "Keyboard backlight"
+        case .zoom: "Zoom in and out"
+        case .mediaScrub: "Skip through media (arrow keys)"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .none: "minus"
+        case .systemVolume: "speaker.wave.2.fill"
+        case .displayBrightness: "sun.max.fill"
+        case .keyboardBacklight: "light.max"
+        case .zoom: "plus.magnifyingglass"
+        case .mediaScrub: "forward.fill"
+        }
+    }
+}
+
+extension QuickAction {
+    static let choices: [QuickAction] = [
+        .none, .toggleMicMute, .toggleAudioMute, .mediaPlayPause, .mediaPrevious, .mediaNext,
+        .previousTab, .nextTab, .screenshotAreaToClipboard, .screenshotFullToClipboard, .lockScreen,
+    ]
+
+    var title: String {
+        switch self {
+        case .none: "Nothing"
+        case .toggleMicMute: "Mute microphone"
+        case .toggleAudioMute: "Mute sound"
+        case .mediaPlayPause: "Play or pause"
+        case .mediaNext: "Next track"
+        case .mediaPrevious: "Previous track"
+        case .screenshotAreaToClipboard: "Copy a screenshot of an area"
+        case .screenshotFullToClipboard: "Copy a screenshot of the screen"
+        case .lockScreen: "Lock screen"
+        case .previousTab: "Previous tab"
+        case .nextTab: "Next tab"
+        case .openApp(let id): "Open \(appName(id))"
+        case .runShortcut(let name): "Run shortcut \(name)"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .none: "minus"
+        case .toggleMicMute: "mic.slash.fill"
+        case .toggleAudioMute: "speaker.slash.fill"
+        case .mediaPlayPause: "playpause.fill"
+        case .mediaNext: "forward.end.fill"
+        case .mediaPrevious: "backward.end.fill"
+        case .screenshotAreaToClipboard: "rectangle.dashed"
+        case .screenshotFullToClipboard: "camera.fill"
+        case .lockScreen: "lock.fill"
+        case .previousTab: "arrow.left.square"
+        case .nextTab: "arrow.right.square"
+        case .openApp: "app.fill"
+        case .runShortcut: "square.stack.3d.up.fill"
+        }
+    }
+}
+
+extension HapticStyle {
+    var title: String {
+        switch self {
+        case .detents: "Clicks along the way"
+        case .limitsOnly: "Only at 0% and 100%"
+        case .off: "Off"
+        }
+    }
+}
+
+extension Edge {
+    var title: String {
+        switch self {
+        case .left: "Left edge"
+        case .right: "Right edge"
+        case .top: "Top edge"
+        case .bottom: "Bottom edge"
+        }
+    }
+}
+
+extension Corner {
+    var title: String {
+        switch self {
+        case .topLeft: "Top-left corner"
+        case .topRight: "Top-right corner"
+        case .bottomLeft: "Bottom-left corner"
+        case .bottomRight: "Bottom-right corner"
+        }
+    }
+}
+
+func appName(_ bundleID: String) -> String {
+    NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundleID
+}
+
+/// Asks for an app and returns its bundle identifier.
+@MainActor
+func chooseApp() -> String? {
+    let panel = NSOpenPanel()
+    panel.directoryURL = URL(fileURLWithPath: "/Applications")
+    panel.allowedContentTypes = [.application]
+    panel.prompt = "Choose"
+    return panel.runModal() == .OK ? panel.url.flatMap { Bundle(url: $0)?.bundleIdentifier } : nil
+}

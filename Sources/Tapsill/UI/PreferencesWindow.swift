@@ -1,0 +1,74 @@
+import SwiftUI
+
+/// The settings window. It is rebuilt each time it opens and released when it closes, to keep the idle footprint small.
+@MainActor
+final class PreferencesWindow: NSObject, NSWindowDelegate {
+    enum Tab: String, CaseIterable {
+        case map = "Trackpad", gestures = "Gestures", feel = "Safety & Feel", apps = "Apps", general = "General"
+
+        var symbol: String {
+            switch self {
+            case .map: "rectangle.and.hand.point.up.left"
+            case .gestures: "hand.tap"
+            case .feel: "slider.horizontal.3"
+            case .apps: "square.grid.2x2"
+            case .general: "gearshape"
+            }
+        }
+
+        @MainActor @ViewBuilder var view: some View {
+            switch self {
+            case .map: MapTab()
+            case .gestures: GesturesTab()
+            case .feel: FeelTab()
+            case .apps: AppsTab()
+            case .general: GeneralTab()
+            }
+        }
+    }
+
+    static let size = CGSize(width: 600, height: 640)
+    private static let shared = PreferencesWindow()
+    private var window: NSWindow?
+    private var tabs: NSTabViewController?
+
+    static func show(_ tab: Tab? = nil) {
+        shared.open()
+        if let tab, let index = Tab.allCases.firstIndex(of: tab) { shared.tabs?.selectedTabViewItemIndex = index }
+    }
+
+    private func open() {
+        if window == nil {
+            let tabs = NSTabViewController()
+            tabs.tabStyle = .toolbar
+            for tab in Tab.allCases {
+                let host = NSHostingController(rootView: tab.view.environment(AppState.shared)
+                    .frame(width: Self.size.width, height: Self.size.height))
+                host.title = tab.rawValue
+                host.preferredContentSize = Self.size   // the tab controller sizes the window from this
+                let item = NSTabViewItem(viewController: host)
+                item.label = tab.rawValue
+                item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
+                tabs.addTabViewItem(item)
+            }
+            let window = NSWindow(contentViewController: tabs)
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.setContentSize(Self.size)
+            window.center()
+            self.tabs = tabs
+            self.window = window
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) { AppState.shared.refreshPermissions() }
+
+    func windowWillClose(_ notification: Notification) {
+        TouchEngine.shared.update { $0.reportTouches = false }
+        DispatchQueue.main.async { self.window = nil; self.tabs = nil }
+    }
+}

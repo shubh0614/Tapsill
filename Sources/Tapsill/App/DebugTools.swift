@@ -1,0 +1,105 @@
+#if DEBUG
+import Carbon.HIToolbox
+import SwiftUI
+import TrackpadCore
+
+/// Development checks: `--probe` reads each control and writes the same value back; `--snapshot <folder>` renders the UI to PNGs.
+@MainActor
+enum DebugTools {
+    static func runIfRequested() -> Bool {
+        let arguments = CommandLine.arguments
+        if arguments.contains("--probe") {
+            probe()
+        } else if let index = arguments.firstIndex(of: "--snapshot"), arguments.count > index + 1 {
+            snapshot(to: URL(fileURLWithPath: arguments[index + 1]))
+        } else { return false }
+        exit(0)
+    }
+
+    private static func probe() {
+        let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
+        for name in ["US", "ABC-India", "French", "German", "Dvorak"] {
+            let source = all.first {
+                TISGetInputSourceProperty($0, kTISPropertyInputSourceID).map { Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String } == "com.apple.keylayout.\(name)"
+            }
+            guard let source else { print(name, "not found"); continue }
+            print(name, ["w", "[", "]", "=", "+", "-"].map { "\($0):\(KeyboardLayout.keyCode(for: $0, in: source).map(String.init) ?? "none")" }.joined(separator: " "))
+        }
+        // Interrupt the HUD at several points of its fade; it must be fully visible again each time.
+        for interrupt in [0.82, 0.9, 0.98, 1.0, 1.02] {
+            FloatingHUD.shared.show(symbol: "sun.max.fill", text: nil, level: 0.4, at: .bottom)
+            RunLoop.main.run(until: Date().addingTimeInterval(interrupt))
+            FloatingHUD.shared.show(symbol: "sun.max.fill", text: nil, level: 0.6, at: .bottom)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            let panel = NSApp.windows.first { $0 is NSPanel && $0.ignoresMouseEvents }
+            print("HUD interrupted at \(interrupt) s: visible", panel?.isVisible as Any, "alpha", panel?.alphaValue as Any)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        }
+        let volume = AudioController.volume()
+        let muted = AudioController.isMuted(.output) == true   // writing a level would unmute
+        print("volume", volume as Any, "write", muted ? "skipped" : volume.map { AudioController.setVolume($0) } as Any)
+        print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
+        let target = BrightnessController.target(allowDDC: true)
+        let brightness = target.flatMap(BrightnessController.brightness)
+        print("display", target as Any, brightness as Any, "write", brightness.map { BrightnessController.setBrightness($0, target!) } as Any)
+        let light = KeyboardLightController.brightness
+        print("keyboard light", light as Any, "write", light.map { KeyboardLightController.setBrightness($0) } as Any)
+        print("accessibility", Permissions.accessibility, "screen recording", Permissions.screenRecording, "globe quiet", Permissions.globeKeyIsQuiet)
+        print("modifier flags", CGEventSource.flagsState(.combinedSessionState).rawValue,
+              "seconds since key", CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown))
+        TouchEngine.shared.update { $0.active = true }
+        TouchEngine.shared.start()
+        print("frame cost (µs)", TouchEngine.shared.measureFrameCost(frames: 200_000))
+        print("trackpad", TouchEngine.shared.surface as Any)
+        var frames = 0
+        TouchEngine.shared.onTouches = { touches, _ in
+            frames += 1
+            if frames % 20 == 1 { print("touches", touches) }
+        }
+        TouchEngine.shared.update { $0.reportTouches = true }
+        RunLoop.main.run(until: Date().addingTimeInterval(4))
+        print("frames in 4 s", frames)
+        TouchEngine.shared.update { $0.reportTouches = false; $0.active = false }
+        print("feed closed when not needed", TouchEngine.shared.surface == nil)
+        TouchEngine.shared.stop()
+    }
+
+    private static func snapshot(to folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let state = AppState.shared
+        PreferencesWindow.show(.general)
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        for window in NSApp.windows {
+            print(type(of: window), window.title, window.frame, "visible", window.occlusionState.contains(.visible))
+            guard window.isKeyWindow || window.title != "", let frame = window.contentView?.superview,
+                  let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { continue }
+            frame.cacheDisplay(in: frame.bounds, to: bitmap)
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "window.png"))
+        }
+        render(Image(nsImage: MenuBarIcon.image).resizable().frame(width: 144, height: 144), folder.appending(path: "menubar-large.png"))
+        render(Image(nsImage: MenuBarIcon.image).padding(6), folder.appending(path: "menubar.png"))
+        for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            NSApp.appearance = NSAppearance(named: look)
+            for tab in PreferencesWindow.Tab.allCases {
+                render(tab.view.environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height),
+                       folder.appending(path: "\(tab.rawValue)-\(name).png"))
+            }
+            render(MenuBarView().environment(state), folder.appending(path: "popover-\(name).png"))
+            render(HUDView(content: .init(symbol: "speaker.wave.2.fill", text: nil, level: 0.62)), folder.appending(path: "hud-level-\(name).png"))
+            render(HUDView(content: .init(symbol: "mic.slash.fill", text: "Microphone muted", level: nil)), folder.appending(path: "hud-text-\(name).png"))
+        }
+    }
+
+    private static func render(_ view: some View, _ url: URL) {
+        let host = NSHostingView(rootView: view)
+        let window = NSWindow(contentRect: .init(origin: .init(x: -5000, y: -5000), size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+        window.orderOut(nil)
+    }
+}
+#endif
