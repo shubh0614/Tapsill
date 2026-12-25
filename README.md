@@ -41,6 +41,14 @@ Any edge can also zoom, or skip through media with the arrow keys. You feel smal
 
 The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, open an app or run a shortcut.
 
+### Hold a corner to talk
+
+While your microphone is muted, rest a finger on the microphone corner to talk. It mutes again as soon as you lift. You can let go of fn once you're talking.
+
+<img src="docs/images/talk.gif" width="380" alt="Resting a finger on the top-left corner turns the microphone on until the finger lifts">
+
+The microphone is also muted again if Tapsill quits, your Mac goes to sleep, or you switch to an excluded app while talking.
+
 ### Tap with more fingers
 
 | Three-finger tap: middle click | TipTap: previous or next tab |

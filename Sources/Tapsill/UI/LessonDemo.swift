@@ -28,7 +28,7 @@ struct LessonDemo: View {
 
     // MARK: Timing
 
-    private var keyDown: Bool { lesson == .key ? progress > 0.5 : (0.08...0.92).contains(progress) }
+    private var keyDown: Bool { lesson == .key ? progress > 0.5 : lesson == .talk ? (0.08...0.45).contains(progress) : (0.08...0.92).contains(progress) }
 
     private func phase(_ from: Double, _ to: Double) -> Double {
         let t = min(max((progress - from) / (to - from), 0), 1)
@@ -73,8 +73,9 @@ struct LessonDemo: View {
             }
         case .corner(let corner):
             guard tapping || ripple != nil else { return [] }
-            let left = corner == .topLeft || corner == .bottomLeft, top = corner == .topLeft || corner == .topRight
-            return [Finger(x: left ? rim * 1.4 : 1 - rim * 1.4, y: top ? 1 - rimY * 1.4 : rimY * 1.4, ripple: ripple)]
+            return [cornerFinger(corner, ripple)]
+        case .talk:
+            return touching ? [cornerFinger(Lesson.talkCorner(config) ?? .topLeft, nil)] : []
         case .middleClick:
             guard ripple != nil else { return [] }
             return [(0.36, 0.48), (0.5, 0.58), (0.64, 0.5)].map { Finger(x: $0.0, y: $0.1, ripple: ripple) }
@@ -104,6 +105,13 @@ struct LessonDemo: View {
         }
     }
 
+    private func cornerFinger(_ corner: Corner, _ ripple: Double?) -> Finger {
+        let rim = config.rimWidthPercent * 0.7
+        let rimY = rim * TouchMonitor.shared.surface.width / TouchMonitor.shared.surface.height
+        let left = corner == .topLeft || corner == .bottomLeft, top = corner == .topLeft || corner == .topRight
+        return Finger(x: left ? rim : 1 - rim, y: top ? 1 - rimY : rimY, ripple: ripple)
+    }
+
     private var trackpad: some View {
         GeometryReader { space in
             let size = space.size
@@ -115,7 +123,7 @@ struct LessonDemo: View {
                     zone(TrackpadMapView.frame(edge, size, rim, corner), lit: lesson == .edge(edge) || lesson == .key && keyDown)
                 }
                 ForEach(Corner.allCases, id: \.self) { item in
-                    zone(TrackpadMapView.frame(item, size, corner), lit: lesson == .corner(item) || lesson == .key && keyDown)
+                    zone(TrackpadMapView.frame(item, size, corner), lit: lesson == .corner(item) || lesson == .talk && item == (Lesson.talkCorner(config) ?? .topLeft) || lesson == .key && keyDown)
                 }
                 ForEach(Array(startingFingers.enumerated()), id: \.offset) { _, finger in
                     Circle().strokeBorder(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
@@ -163,6 +171,9 @@ struct LessonDemo: View {
             miniScreen(gesture)
         } else if lesson == .key {
             Text(keyDown ? "Gestures are on" : "Normal trackpad").font(.callout.weight(.medium))
+        } else if lesson == .talk {
+            let on = (0.28...0.84).contains(progress)
+            indicator(HUDContent(symbol: on ? "mic.fill" : "mic.slash.fill", text: on ? "Talking. Lift to mute" : "Microphone muted"), shown: true)
         } else if let slider = lesson.slider(config) {
             if slider.action.hasLevel {
                 indicator(HUDContent(symbol: slider.action.symbol, level: Float(0.3 + 0.55 * sweep)), shown: progress > 0.25)

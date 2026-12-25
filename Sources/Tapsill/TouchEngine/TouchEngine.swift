@@ -80,7 +80,11 @@ final class TouchEngine: @unchecked Sendable {
             bridge.unregister(device, touchFrameCallback)
             _ = bridge.stop(device)
         }
-        lock.withLock { devices = [:]; capturing = nil }
+        lock.withLock {
+            deliver(devices.values.flatMap { $0.machine.cancel() })
+            devices = [:]
+            capturing = nil
+        }
         suppressor.release(afterGesture: false)
         // A callback may still be in flight, so keep the devices alive a little longer.
         let old = deviceList
@@ -117,6 +121,11 @@ final class TouchEngine: @unchecked Sendable {
         while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }
     }
 
+    /// Call with the lock held, so that events reach the main queue in the order they happened.
+    private func deliver(_ events: [GestureEvent]) {
+        if !events.isEmpty { DispatchQueue.main.async { events.forEach(self.onEvent) } }
+    }
+
     // MARK: Frames (called on a MultitouchSupport thread)
 
     fileprivate func frame(_ device: MTDevice, _ data: UnsafeRawPointer?, _ count: Int32, _ time: Double) {
@@ -132,8 +141,9 @@ final class TouchEngine: @unchecked Sendable {
                                      gate: { Self.isHeld(settings.config.activationModifier) },
                                      typing: { Self.isTyping(settings.config.typingCooldownMs) })
         } else {
-            machine.reset()
+            events = machine.cancel()
         }
+        deliver(events)
 
         let wasCapturing = capturing == device
         if machine.isCapturing, capturing == nil, settings.config.suppressCursorWhileActive {
@@ -146,7 +156,6 @@ final class TouchEngine: @unchecked Sendable {
         }
         lock.unlock()
 
-        if !events.isEmpty { DispatchQueue.main.async { events.forEach(self.onEvent) } }
         if settings.reportTouches { DispatchQueue.main.async { self.onTouches(touches, surface) } }
     }
 
@@ -157,7 +166,7 @@ final class TouchEngine: @unchecked Sendable {
             guard let device = capturing else { return lock.unlock() }
             let lost = lastFrame.timeIntervalSinceNow < -1
             if lost {
-                devices[device]?.machine.reset()
+                deliver(devices[device]?.machine.cancel() ?? [])
                 capturing = nil
                 suppressor.release(afterGesture: false)
             }

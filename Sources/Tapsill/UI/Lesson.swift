@@ -3,17 +3,21 @@ import TrackpadCore
 
 /// One gesture in the tutorial. Names and results come from the current settings, so it always teaches what will really happen.
 enum Lesson: Hashable {
-    case key, edge(Edge), corner(Corner), middleClick, tipTap(Side), dial(Int), window(WindowGesture)
+    case key, edge(Edge), corner(Corner), talk, middleClick, tipTap(Side), dial(Int), window(WindowGesture)
 
     static let sections: [(title: String, lessons: [Lesson])] = [
         ("Start here", [.key]),
         ("Edges", [.edge(.right), .edge(.left), .edge(.top), .edge(.bottom)]),
-        ("Corners", Corner.allCases.map(Lesson.corner)),
+        ("Corners", Corner.allCases.map(Lesson.corner) + [.talk]),
         ("Taps", [.middleClick, .tipTap(.left), .tipTap(.right)]),
         ("Dials", [.dial(2), .dial(3)]),
         ("Windows", [.window(.left), .window(.right), .window(.up), .window(.down), .window(.pinchIn)]),
     ]
     static let all = sections.flatMap(\.lessons)
+
+    static func talkCorner(_ config: Config) -> Corner? {
+        Corner.allCases.first { config.corner($0) == .toggleMicMute }
+    }
 
     func slider(_ config: Config) -> SliderBinding? {
         switch self {
@@ -37,6 +41,7 @@ enum Lesson: Hashable {
         if let action = quickAction(config) { return action.title }
         return switch self {
         case .key: config.activationModifier == .alwaysOn ? "Always on" : "Hold \(config.activationModifier.title)"
+        case .talk: "Hold to talk"
         case .middleClick: "Middle click"
         case .window(.left): "Fill the left half"
         case .window(.right): "Fill the right half"
@@ -52,6 +57,7 @@ enum Lesson: Hashable {
         case .key: "Turns gestures on"
         case .edge(let edge): edge.title
         case .corner(let corner): corner.title
+        case .talk: "Rest on the microphone corner"
         case .middleClick: "Three-finger tap"
         case .tipTap(let side): "TipTap \(side == .left ? "left" : "right")"
         case .dial(let fingers): "\(fingers == 2 ? "Two" : "Three")-finger twist"
@@ -65,6 +71,7 @@ enum Lesson: Hashable {
         if let action = quickAction(config) { return action.symbol }
         return switch self {
         case .key: "keyboard"
+        case .talk: "mic.fill"
         case .middleClick: "computermouse.fill"
         case .window(.left): "rectangle.lefthalf.filled"
         case .window(.right): "rectangle.righthalf.filled"
@@ -89,6 +96,7 @@ enum Lesson: Hashable {
             text = edge.isVertical ? "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Down" : "Up") \(words.more), \(reversed ? "up" : "down") \(words.less)."
                 : "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Left" : "Right") \(words.more), \(reversed ? "right" : "left") \(words.less)."
         case .corner(let corner): text = "tap the \(corner.title.lowercased()) with one finger and lift quickly."
+        case .talk: text = "while your microphone is muted, rest one finger on the \((Self.talkCorner(config) ?? .topLeft).title.lowercased()). It stays on until you lift, even if you let go of the key."
         case .middleClick: text = "tap anywhere away from the edges with three fingers together. On a link, this opens a new tab."
         case .tipTap(let side): text = "rest one finger and tap with another to its \(side.rawValue). Keep the first finger down to repeat."
         case .dial(let fingers):
@@ -104,11 +112,12 @@ enum Lesson: Hashable {
         switch event {
         case .slideBegan(let edge): self = .edge(edge)
         case .corner(let corner): self = .corner(corner)
+        case .talkBegan: self = .talk
         case .middleClick: self = .middleClick
         case .tipTap(let side): self = .tipTap(side)
         case .dialBegan(let fingers): self = .dial(fingers)
         case .window(let gesture): self = .window(gesture)
-        case .slideMoved, .dialMoved: return nil
+        case .slideMoved, .dialMoved, .talkEnded: return nil
         }
     }
 
@@ -118,7 +127,7 @@ enum Lesson: Hashable {
         if let action = quickAction(config) {
             return [.mediaPlayPause, .mediaNext, .mediaPrevious, .previousTab, .nextTab].contains(action)
         }
-        return self != .key
+        return self != .key && self != .talk
     }
 
     /// Why the gesture won't respond right now, if it won't.
@@ -132,11 +141,12 @@ enum Lesson: Hashable {
         case .window: \.windowSnapping
         default: nil
         }
+        if self == .talk, Self.talkCorner(config) == nil { return .noAction }
         if let toggle, !config.gestures[keyPath: toggle] { return .switchedOff(toggle) }
         if slider(config)?.action == ContinuousAction.none || quickAction(config) == QuickAction.none { return .noAction }
         if case .edge(let edge) = self, config.edge(edge).action == .undo, config.activationModifier == .alwaysOn { return .needsKey }
         switch self {
-        case .tipTap, .dial, .window: return config.activationModifier == .alwaysOn ? .needsKey : nil
+        case .tipTap, .dial, .window, .talk: return config.activationModifier == .alwaysOn ? .needsKey : nil
         default: return nil
         }
     }

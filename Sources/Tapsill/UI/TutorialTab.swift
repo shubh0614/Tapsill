@@ -79,7 +79,7 @@ struct TutorialTab: View {
         case .noAction:
             notice("Nothing is assigned here yet.") {
                 Button("Choose an Action…") {
-                    if case .edge = selection { PreferencesWindow.show(.map) } else if case .corner = selection { PreferencesWindow.show(.map) } else { PreferencesWindow.show(.gestures) }
+                    if case .edge = selection { PreferencesWindow.show(.map) } else if case .corner = selection { PreferencesWindow.show(.map) } else if selection == .talk { PreferencesWindow.show(.map) } else { PreferencesWindow.show(.gestures) }
                 }
             }
         case .needsKey:

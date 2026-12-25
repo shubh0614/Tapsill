@@ -85,7 +85,7 @@ final class FloatingHUD {
     }()
     private var fade: DispatchWorkItem?
 
-    func show(symbol: String, text: String?, level: Float?, at position: HUDPosition) {
+    func show(symbol: String, text: String?, level: Float?, at position: HUDPosition, stays: Bool = false) {
         host.rootView = HUDView(content: .init(symbol: symbol, text: text, level: level))
         let size = host.fittingSize
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
@@ -98,6 +98,7 @@ final class FloatingHUD {
         panel.orderFrontRegardless()
 
         fade?.cancel()
+        if stays { return }
         let work = DispatchWorkItem { [panel] in
             NSAnimationContext.runAnimationGroup {
                 $0.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.2

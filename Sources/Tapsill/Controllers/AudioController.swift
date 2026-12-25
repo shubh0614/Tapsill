@@ -20,7 +20,7 @@ enum AudioController {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     }
 
-    private static func device(_ direction: Direction) -> AudioObjectID? {
+    static func device(_ direction: Direction) -> AudioObjectID? {
         guard let id: AudioObjectID = read(system, address(direction.defaultDevice), 0), id != 0 else { return nil }
         return id
     }
@@ -59,11 +59,16 @@ enum AudioController {
     /// Returns the new state, or nil if the device can't be muted.
     static func toggleMute(_ direction: Direction) -> Bool? {
         guard let device = device(direction), let muted = isMuted(direction) else { return nil }
-        if write(device, address(kAudioDevicePropertyMute, direction.scope), UInt32(muted ? 0 : 1)) { return !muted }
-        guard direction == .input else { return nil }
+        return setMuted(!muted, direction, on: device) ? !muted : nil
+    }
+
+    static func setMuted(_ muted: Bool, _ direction: Direction, on device: AudioObjectID) -> Bool {
+        if write(device, address(kAudioDevicePropertyMute, direction.scope), UInt32(muted ? 1 : 0)) { return true }
+        guard direction == .input else { return false }
         // Some microphones have a level but no mute switch.
-        if !muted, let level = volume(.input) { inputVolumeBeforeMute = level }
-        return setVolume(muted ? inputVolumeBeforeMute : 0, .input) ? !muted : nil
+        let level = address(mainVolume, direction.scope)
+        if muted, let current = read(device, level, Float(0)), current > 0 { inputVolumeBeforeMute = current }
+        return write(device, level, muted ? 0 : inputVolumeBeforeMute)
     }
 
     // shortcut: only device switches are observed, add a per-device mute listener if other apps muting the mic matters.

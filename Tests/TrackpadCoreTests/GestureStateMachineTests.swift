@@ -77,6 +77,36 @@ final class GestureStateMachineTests: XCTestCase {
         frame([(60, 2)]); XCTAssertEqual(frame([(50, 2)]), [])
     }
 
+    func testHoldToTalkLastsUntilTheFingerLifts() {
+        frame([(3, 72)])
+        XCTAssertEqual(frame([(3, 72)], after: 0.2), [])
+        XCTAssertEqual(frame([(3, 72)], after: 0.2), [.talkBegan])
+        XCTAssertFalse(machine.isCapturing)
+        gate = false
+        XCTAssertEqual(frame([(4, 71)], after: 5), [], "letting go of the key keeps the microphone on")
+        XCTAssertEqual(frame([(4, 71), (60, 30)], after: 1), [], "other fingers don't interrupt")
+        XCTAssertEqual(frame([]), [.talkEnded])
+        XCTAssertEqual(frame([]), [])
+    }
+
+    func testTalkingAlwaysEnds() {
+        frame([(3, 72)]); frame([(3, 72)], after: 0.4)
+        XCTAssertEqual(frame([(3, 60)]), [.talkEnded], "sliding away")
+        XCTAssertEqual(frame([(3, 50)]), [])
+        frame([])
+        frame([(3, 72)]); frame([(3, 72)], after: 0.4)
+        XCTAssertEqual(machine.cancel(), [.talkEnded], "app paused, Mac asleep or trackpad gone")
+        XCTAssertEqual(machine.cancel(), [])
+    }
+
+    func testOnlyTheMicrophoneCornerWithAKeyTalks() {
+        frame([(3, 2)]); XCTAssertEqual(frame([(3, 2)], after: 1), [])
+        frame([])
+        frame([(3, 72)]); XCTAssertEqual(frame([], after: 0.1), [.corner(.topLeft)], "a tap still mutes")
+        config.activationModifier = .alwaysOn
+        frame([(3, 72)]); XCTAssertEqual(frame([(3, 72)], after: 1), [])
+    }
+
     func testThreeFingerTap() {
         frame([(40, 40)]); frame([(40, 40), (60, 45)]); frame([(40, 40), (60, 45), (80, 40)])
         XCTAssertTrue(machine.isCapturing)

@@ -25,6 +25,9 @@ struct MapTab: View {
                 case .corner(let corner):
                     Section(corner.title) {
                         QuickActionPicker("Tap", action: Binding(get: { state.config.corner(corner) }, set: { state.config.corners[corner] = $0 }))
+                        if state.config.corner(corner) == .toggleMicMute, state.config.activationModifier != .alwaysOn {
+                            Text("While muted, hold this corner to talk and lift to mute again.").foregroundStyle(.secondary)
+                        }
                     }
                 case .center:
                     Section("Surface") { SurfaceGestures() }

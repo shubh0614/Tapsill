@@ -21,6 +21,7 @@ public enum GestureEvent: Equatable, Sendable {
     case slideBegan(Edge)
     case slideMoved(Edge, Double)          // signed fraction of the full 0–100% range
     case corner(Corner)
+    case talkBegan, talkEnded              // finger resting on the microphone corner
     case middleClick
     case tipTap(Side)
     case dialBegan(fingers: Int)
@@ -34,6 +35,7 @@ public final class GestureStateMachine {
         case idle
         case edgePending
         case sliding(Edge)
+        case talking(Int32)      // lasts until that finger lifts, even if the key is released
         case tracking            // fingers away from the rim, not yet a gesture
         case dialing(Int)
         case consumed            // a one-shot gesture fired; hold the pointer until lift
@@ -47,6 +49,7 @@ public final class GestureStateMachine {
     }
 
     private static let deadZone = 1.5, tapTravel = 2.5, cornerTapTime = 0.25, tapTime = 0.2, settleTime = 0.15
+    private static let holdTime = 0.35, holdTravel = 6.0
 
     private let surface: Surface
     private var state = State.idle
@@ -64,11 +67,18 @@ public final class GestureStateMachine {
         switch state {
         case .edgePending, .sliding, .dialing, .consumed: true
         case .tracking: multiFingerCapture
-        case .idle, .cancelled: false
+        case .idle, .cancelled, .talking: false   // talking can last minutes, so a mouse must keep working
         }
     }
 
-    public func reset() {
+    /// Stops whatever is going on. The caller must deliver the returned events, or the microphone could stay on.
+    public func cancel() -> [GestureEvent] {
+        defer { reset() }
+        if case .talking = state { return [.talkEnded] }
+        return []
+    }
+
+    private func reset() {
         state = .idle
         tracks = [:]
         tapper = nil
@@ -87,6 +97,11 @@ public final class GestureStateMachine {
         }
         switch state {
         case .cancelled: return []
+        case .talking(let id):
+            if let touch = touches.first(where: { $0.id == id }), let origin = tracks[id]?.origin,
+               hypot(touch.x - origin.x, touch.y - origin.y) < Self.holdTravel { return [] }
+            state = .cancelled
+            return [.talkEnded]
         case .idle:
             startTime = time
             guard gate(), !typing() else { state = .cancelled; return [] }
@@ -102,7 +117,7 @@ public final class GestureStateMachine {
         case .idle: return begin(touches, time: time, config: config)
         case .edgePending, .sliding: return slide(touches, time: time, config: config)
         case .tracking, .dialing: return multi(touches, time: time, config: config)
-        case .consumed, .cancelled: return []
+        case .consumed, .cancelled, .talking: return []
         }
     }
 
@@ -141,7 +156,15 @@ public final class GestureStateMachine {
             return [.slideMoved(edge, binding.inverted ? -amount : amount)]
         }
 
-        guard track.travel > Self.deadZone else { return [] }
+        guard track.travel > Self.deadZone else {
+            // Without a key to hold, a resting hand could switch the microphone on.
+            if time - startTime >= Self.holdTime, config.activationModifier != .alwaysOn,
+               let corner = corner(at: track.origin, config), config.corner(corner) == .toggleMicMute {
+                state = .talking(touch.id)
+                return [.talkBegan]
+            }
+            return []
+        }
         let vertical = abs(touch.y - track.origin.y) > abs(touch.x - track.origin.x)
         guard let edge = edges(at: track.origin, config).first(where: { $0.isVertical == vertical }) else {
             state = .cancelled
@@ -292,6 +315,7 @@ public final class GestureStateMachine {
     // MARK: Lift
 
     private func finish(time: Double, config: Config) -> [GestureEvent] {
+        if case .talking = state { return [.talkEnded] }
         guard time - startTime < Self.cornerTapTime, tracks.values.allSatisfy({ $0.travel < Self.tapTravel }) else { return [] }
         switch state {
         case .edgePending:

@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import Observation
 import ServiceManagement
 import TrackpadCore
@@ -36,6 +37,8 @@ final class AppState {
 
     @ObservationIgnored private var resolved = Config()
     @ObservationIgnored private var slider: SliderSession?
+    /// The microphone switched on by hold to talk.
+    @ObservationIgnored private var talkingDevice: AudioObjectID?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var resumeTimer: Timer?
 
@@ -77,6 +80,7 @@ final class AppState {
     }
 
     func stop() {
+        endTalking()
         TouchEngine.shared.stop()
         ScreenshotController.shared.clear()
         if saveTask != nil { save() }
@@ -224,10 +228,42 @@ final class AppState {
         case .slideMoved(_, let amount), .dialMoved(_, let amount): moveSlider(amount)
         case .corner(let corner): perform(resolved.corner(corner))
         case .tipTap(let side): perform(resolved.tipTap(side))
+        case .talkBegan: worked = beginTalking()
+        case .talkEnded: endTalking()
         case .middleClick:
             InputSynthesisController.middleClick()
         case .window(let gesture): worked = WindowController.perform(gesture)
         }
+    }
+
+    private func beginTalking() -> Bool {
+        guard let device = AudioController.device(.input), let muted = AudioController.isMuted(.input) else {
+            showHUD("mic.slash", "This microphone can’t be muted")
+            return false
+        }
+        guard muted else {
+            showHUD("mic.fill", "Microphone is already on")
+            return false
+        }
+        guard AudioController.setMuted(false, .input, on: device) else {
+            showHUD("exclamationmark.triangle.fill", "Microphone couldn’t be turned on")
+            return false
+        }
+        talkingDevice = device
+        micMuted = false
+        if config.hapticsEnabled { HapticController.tap() }
+        showHUD("mic.fill", "Talking. Lift to mute", stays: true)
+        return true
+    }
+
+    private func endTalking() {
+        // Mutes the microphone that was turned on, even if another one has become the default since.
+        guard let device = talkingDevice else { return }
+        talkingDevice = nil
+        let muted = AudioController.setMuted(true, .input, on: device)
+        micMuted = AudioController.isMuted(.input) ?? false
+        if config.hapticsEnabled { HapticController.tap() }
+        showHUD(muted ? "mic.slash.fill" : "exclamationmark.triangle.fill", muted ? "Microphone muted" : "Microphone couldn’t be muted")
     }
 
     private func beginSlider(_ binding: SliderBinding) {
@@ -336,7 +372,7 @@ final class AppState {
         }
     }
 
-    private func showHUD(_ symbol: String, _ text: String? = nil, level: Float? = nil) {
-        if config.hudEnabled { FloatingHUD.shared.show(symbol: symbol, text: text, level: level, at: config.hudPosition) }
+    private func showHUD(_ symbol: String, _ text: String? = nil, level: Float? = nil, stays: Bool = false) {
+        if config.hudEnabled { FloatingHUD.shared.show(symbol: symbol, text: text, level: level, at: config.hudPosition, stays: stays) }
     }
 }

@@ -51,6 +51,11 @@ enum DebugTools {
         let muted = AudioController.isMuted(.output) == true   // writing a level would unmute
         print("volume", volume as Any, "write", muted ? "skipped" : volume.map { AudioController.setVolume($0) } as Any)
         print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
+        if let microphone = AudioController.device(.input), let muted = AudioController.isMuted(.input) {
+            let changed = AudioController.setMuted(!muted, .input, on: microphone), after = AudioController.isMuted(.input)
+            let restored = AudioController.setMuted(muted, .input, on: microphone)
+            print("microphone mute works", changed && after == !muted, "restored", restored && AudioController.isMuted(.input) == muted)
+        }
         let target = BrightnessController.target(allowDDC: true)
         let brightness = target.flatMap(BrightnessController.brightness)
         print("display", target as Any, brightness as Any, "write", brightness.map { BrightnessController.setBrightness($0, target!) } as Any)
@@ -108,7 +113,7 @@ enum DebugTools {
         config.gestures.windowSnapping = true
         let lessons: [(String, Lesson)] = [
             ("volume", .edge(.right)), ("brightness", .edge(.left)), ("keyboard-light", .edge(.top)), ("undo", .edge(.bottom)),
-            ("mute-mic", .corner(.topLeft)), ("screenshot", .corner(.bottomRight)), ("middle-click", .middleClick),
+            ("mute-mic", .corner(.topLeft)), ("talk", .talk), ("screenshot", .corner(.bottomRight)), ("middle-click", .middleClick),
             ("next-tab", .tipTap(.right)), ("dial", .dial(2)), ("window-left", .window(.left)), ("window-close", .window(.pinchIn)),
         ]
         for (name, lesson) in lessons {
