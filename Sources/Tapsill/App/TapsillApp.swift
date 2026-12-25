@@ -1,6 +1,16 @@
 import SwiftUI
 
 @main
+enum Main {
+    static func main() {
+        let arguments = CommandLine.arguments
+        if arguments.count == 3, arguments[1] == ScreenshotController.readTextArgument {
+            return ScreenshotController.printText(in: arguments[2])
+        }
+        TapsillApp.main()
+    }
+}
+
 struct TapsillApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     private let state = AppState.shared

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The settings window. It is rebuilt each time it opens and released when it closes, to keep the idle footprint small.
+/// The settings window. Its contents are rebuilt each time it opens and released when it closes, to keep the idle footprint small.
+/// The window itself is reused, because AppKit never lets go of a closed one.
 @MainActor
 final class PreferencesWindow: NSObject, NSWindowDelegate {
     enum Tab: String, CaseIterable {
@@ -31,7 +32,13 @@ final class PreferencesWindow: NSObject, NSWindowDelegate {
 
     static let size = CGSize(width: 600, height: 640)
     private static let shared = PreferencesWindow()
-    private var window: NSWindow?
+    private lazy var window: NSWindow = {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: true)
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        return window
+    }()
     private var tabs: NSTabViewController?
 
     static func show(_ tab: Tab? = nil) {
@@ -56,26 +63,24 @@ final class PreferencesWindow: NSObject, NSWindowDelegate {
     }
 
     private func open() {
-        if window == nil {
+        if tabs == nil {
             let tabs = Self.makeTabs()
-            let window = NSWindow(contentViewController: tabs)
-            window.styleMask = [.titled, .closable, .miniaturizable]
-            window.toolbarStyle = .preference
-            window.isReleasedWhenClosed = false
-            window.delegate = self
+            window.contentViewController = tabs
             window.setContentSize(Self.size)
             window.center()
             self.tabs = tabs
-            self.window = window
         }
         NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
     func windowDidBecomeKey(_ notification: Notification) { AppState.shared.refreshPermissions() }
 
     func windowWillClose(_ notification: Notification) {
-        TouchEngine.shared.update { $0.reportTouches = false }
-        DispatchQueue.main.async { self.window = nil; self.tabs = nil }
+        TouchMonitor.shared.isLive = false
+        // Otherwise the tutorial's animation would keep running out of sight.
+        tabs = nil
+        window.contentViewController = nil
+        window.toolbar = nil
     }
 }

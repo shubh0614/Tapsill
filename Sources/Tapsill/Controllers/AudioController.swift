@@ -30,9 +30,14 @@ enum AudioController {
         return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
     }
 
+    private static func isSettable(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address, settable = DarwinBoolean(false)
+        return AudioObjectIsPropertySettable(object, &address, &settable) == noErr && settable.boolValue
+    }
+
     private static func write<T: BitwiseCopyable>(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress, _ newValue: T) -> Bool {
-        var address = address, value = newValue, settable = DarwinBoolean(false)
-        guard AudioObjectIsPropertySettable(object, &address, &settable) == noErr, settable.boolValue else { return false }
+        guard isSettable(object, address) else { return false }
+        var address = address, value = newValue
         return AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value) == noErr
     }
 
@@ -52,7 +57,9 @@ enum AudioController {
 
     static func isMuted(_ direction: Direction) -> Bool? {
         guard let device = device(direction) else { return nil }
-        if let mute = read(device, address(kAudioDevicePropertyMute, direction.scope), UInt32(0)) { return mute != 0 }
+        // A read-only switch never changes; `setMuted` uses the level on those devices.
+        let mute = address(kAudioDevicePropertyMute, direction.scope)
+        if isSettable(device, mute), let value = read(device, mute, UInt32(0)) { return value != 0 }
         return volume(direction).map { $0 == 0 }
     }
 
@@ -71,7 +78,25 @@ enum AudioController {
         return write(device, level, muted ? 0 : inputVolumeBeforeMute)
     }
 
-    // shortcut: only device switches are observed, add a per-device mute listener if other apps muting the mic matters.
+    private static var stopWatching: () -> Void = {}
+
+    /// Follows the default microphone's mute switch and level, moving along when another one becomes the default.
+    static func onMicrophoneChange(_ handler: @escaping () -> Void) {
+        func watch() {
+            stopWatching()
+            stopWatching = {}
+            guard let device = device(.input) else { return }
+            let block: AudioObjectPropertyListenerBlock = { _, _ in handler() }
+            let addresses = [kAudioDevicePropertyMute, mainVolume].map { address($0, Direction.input.scope) }
+            for var address in addresses { AudioObjectAddPropertyListenerBlock(device, &address, .main, block) }
+            stopWatching = {
+                for var address in addresses { AudioObjectRemovePropertyListenerBlock(device, &address, .main, block) }
+            }
+        }
+        watch()
+        onDefaultDeviceChange(watch)
+    }
+
     static func onDefaultDeviceChange(_ handler: @escaping () -> Void) {
         for direction in [Direction.output, .input] {
             var address = address(direction.defaultDevice)

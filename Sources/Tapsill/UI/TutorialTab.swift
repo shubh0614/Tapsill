@@ -47,7 +47,7 @@ struct TutorialTab: View {
     private var detail: some View {
         VStack(alignment: .leading, spacing: 16) {
             // Stops when the window isn't in use, to save power. With Reduce Motion it stays on one telling frame.
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || windowState == .inactive)) { time in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || windowState == .inactive)) { time in
                 let elapsed = max(time.date.timeIntervalSince(started), 0)
                 LessonDemo(lesson: selection, config: state.config,
                            progress: reduceMotion || windowState == .inactive ? LessonDemo.still(selection) : elapsed.truncatingRemainder(dividingBy: Self.duration) / Self.duration)

@@ -3,10 +3,13 @@ import AppKit
 enum InputSynthesisController {
     enum MediaKey: Int { case playPause = 16, next = 17, previous = 18 }   // NX_KEYTYPE_*
 
+    /// Keeps the modifiers sent here out of the keyboard state that TouchEngine reads to see whether the activation key is held.
+    private static let source = CGEventSource(stateID: .privateState)
+
     static func middleClick() {
         guard let position = CGEvent(source: nil)?.location else { return }
         for type in [CGEventType.otherMouseDown, .otherMouseUp] {
-            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: position, mouseButton: .center)
+            let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: position, mouseButton: .center)
             event?.flags = []   // the held activation key must not modify the click
             event?.post(tap: .cghidEventTap)
         }
@@ -14,7 +17,7 @@ enum InputSynthesisController {
 
     static func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
         for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+            let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
             event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }

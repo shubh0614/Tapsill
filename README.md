@@ -75,7 +75,7 @@ Two fingers control volume and three control brightness. Swipe left or right to 
 
 ### Collect several screenshots
 
-Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, click a thumbnail to copy just that one.
+Normally each screenshot replaces the last one. Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, click a thumbnail to copy just that one.
 
 <img src="docs/images/menu-collect.png" width="320" alt="Menu with three collected screenshots and buttons to copy them all or clear them">
 
@@ -105,7 +105,7 @@ Every gesture has an animated lesson based on your own settings. Try the gesture
 
 ### Menu bar
 
-Adjust levels, take a screenshot, or pause gestures for an hour. The icon changes while your microphone is muted.
+Adjust levels, take a screenshot, or pause gestures for an hour. The icon changes while your microphone is muted, even if another app muted it.
 
 <img src="docs/images/menu.png" width="320" alt="Menu bar popover with sliders, a screenshot button and a pause button">
 
@@ -149,7 +149,13 @@ Tapsill makes no network connections. It doesn't need Input Monitoring: it asks 
 
 ## Battery
 
-Measured on a MacBook with Apple silicon: no measurable CPU use over 15 idle seconds, and 16 MB of memory with Settings closed. When Tapsill is off, paused or in an excluded app, it stops reading the trackpad entirely.
+Measured on a MacBook with Apple silicon:
+
+- **CPU:** about 0.2% or less when idle. Each trackpad update takes about a millionth of a second to handle.
+- **Memory:** about 17 MB until you open Settings, and up to about 80 MB after you've used every page.
+- **Reading text** runs in a separate process that ends when it's done, so its memory is given back.
+
+When Tapsill is off, paused or in an excluded app, it stops reading the trackpad entirely.
 
 ## Development
 
@@ -158,6 +164,7 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test
 swift build
 .build/debug/Tapsill --probe                 # check each hardware control
+.build/debug/Tapsill --idle                  # measure CPU and memory use
 .build/debug/Tapsill --snapshot /tmp/shots   # render every screen
 .build/debug/Tapsill --readme docs/images    # remake the pictures above
 ```

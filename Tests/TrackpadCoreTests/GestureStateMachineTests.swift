@@ -144,6 +144,15 @@ final class GestureStateMachineTests: XCTestCase {
         XCTAssertEqual(amount, 0.1, accuracy: 0.0001)
     }
 
+    func testUnassignedDialIsLeftAlone() {
+        config.gestures.rotaryDials = true
+        config.gestures.tipTapTabSwitch = false
+        config.dials.twoFinger.action = .none
+        frame([(40, 37), (80, 37)])
+        XCTAssertFalse(machine.isCapturing, "two fingers keep scrolling")
+        XCTAssertEqual(frame([(43, 27), (77, 47)]), [])
+    }
+
     func testWindowGesturesFireOnce() {
         config.gestures.windowSnapping = true
         frame([(50, 40), (70, 40)])
@@ -193,6 +202,10 @@ final class ConfigTests: XCTestCase {
         XCTAssertNil(HapticStyle.quarter(from: 0.3, to: 0.4))
         XCTAssertEqual(HapticStyle.quarter(from: 0.1, to: 0.8), 3, "only the last one on a fast slide")
         XCTAssertEqual(HapticStyle.quarter(from: 0.9, to: 0.1), 1)
+    }
+
+    func testUnrelatedFileIsRejected() {
+        XCTAssertThrowsError(try Config(json: Data(#"{"name": "other", "version": "1.0"}"#.utf8)))
     }
 
     func testBadActionIsRejected() {

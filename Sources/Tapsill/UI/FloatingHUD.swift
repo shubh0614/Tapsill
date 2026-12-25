@@ -108,6 +108,6 @@ final class FloatingHUD {
             }
         }
         fade = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + ((text?.count ?? 0) > 30 ? 2.5 : 0.8), execute: work)
     }
 }

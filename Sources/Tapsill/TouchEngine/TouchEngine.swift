@@ -149,7 +149,7 @@ final class TouchEngine: @unchecked Sendable {
         if machine.isCapturing, capturing == nil, settings.config.suppressCursorWhileActive {
             capturing = device
             suppressor.hold()
-            DispatchQueue.main.async { self.watchForLostFrames() }
+            watchForLostFrames()
         } else if wasCapturing, !machine.isCapturing {
             capturing = nil
             suppressor.release(afterGesture: touches.isEmpty)
@@ -159,9 +159,9 @@ final class TouchEngine: @unchecked Sendable {
         if settings.reportTouches { DispatchQueue.main.async { self.onTouches(touches, surface) } }
     }
 
-    /// If frames stop mid-gesture (device lost), give the pointer back.
+    /// If frames stop mid-gesture (device lost), give the pointer back. Off the main queue, so it works even if that is busy.
     private func watchForLostFrames() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
             lock.lock()
             guard let device = capturing else { return lock.unlock() }
             let lost = lastFrame.timeIntervalSinceNow < -1

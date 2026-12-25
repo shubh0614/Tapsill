@@ -67,6 +67,13 @@ final class AppState {
             }
         }
         AudioController.onDefaultDeviceChange { MainActor.assumeIsolated { self.refresh() } }
+        // Other apps can mute the microphone too, and a wrong icon could make someone think they aren't heard.
+        AudioController.onMicrophoneChange {
+            MainActor.assumeIsolated {
+                let muted = AudioController.isMuted(.input) ?? false
+                if self.micMuted != muted { self.micMuted = muted }
+            }
+        }
         TouchEngine.shared.onEvent = { event in MainActor.assumeIsolated { self.handle(event) } }
         TouchEngine.shared.onTouches = { touches, surface in
             MainActor.assumeIsolated { TouchMonitor.shared.update(touches, surface) }
@@ -220,14 +227,20 @@ final class AppState {
     // MARK: Gestures
 
     private func handle(_ event: GestureEvent) {
+        let lesson = Lesson(event)
+        // macOS silently drops clicks and keys sent without access, so say why nothing happened.
+        if let lesson, lesson.needsAccessibility(resolved), !Permissions.accessibility {
+            slider = nil
+            return showHUD("hand.raised.fill", "Allow Accessibility in Tapsill’s settings first")
+        }
         var worked = true
-        defer { if worked, let lesson = Lesson(event) { lastGesture = (lesson, Date()) } }
+        defer { if worked, let lesson { lastGesture = (lesson, Date()) } }
         switch event {
-        case .slideBegan(let edge): beginSlider(resolved.edge(edge))
-        case .dialBegan(let fingers): beginSlider(fingers == 2 ? resolved.dials.twoFinger : resolved.dials.threeFinger)
+        case .slideBegan(let edge): worked = beginSlider(resolved.edge(edge))
+        case .dialBegan(let fingers): worked = beginSlider(resolved.dial(fingers))
         case .slideMoved(_, let amount), .dialMoved(_, let amount): moveSlider(amount)
-        case .corner(let corner): perform(resolved.corner(corner))
-        case .tipTap(let side): perform(resolved.tipTap(side))
+        case .corner(let corner): worked = perform(resolved.corner(corner))
+        case .tipTap(let side): worked = perform(resolved.tipTap(side))
         case .talkBegan: worked = beginTalking()
         case .talkEnded: endTalking()
         case .middleClick:
@@ -266,11 +279,12 @@ final class AppState {
         showHUD(muted ? "mic.slash.fill" : "exclamationmark.triangle.fill", muted ? "Microphone muted" : "Microphone couldn’t be muted")
     }
 
-    private func beginSlider(_ binding: SliderBinding) {
+    private func beginSlider(_ binding: SliderBinding) -> Bool {
+        slider = nil
         var session = SliderSession(binding: binding, raw: 0, applied: 0)
         var level: Float?
         switch binding.action {
-        case .none: return
+        case .none: return false
         case .zoom, .mediaScrub, .undo: level = 0
         case .systemVolume: level = AudioController.volume()
         case .keyboardBacklight: level = KeyboardLightController.brightness
@@ -280,13 +294,14 @@ final class AppState {
             level = session.display.flatMap(BrightnessController.brightness)
         }
         guard let level else {
-            slider = nil
-            return showHUD(binding.action.symbol, "\(binding.action.title) isn’t adjustable on this device")
+            showHUD(binding.action.symbol, "\(binding.action.title) isn’t adjustable on this device")
+            return false
         }
         session.raw = Double(level)
         session.applied = level
         slider = session
         if binding.action.hasLevel { showHUD(binding.action.symbol, level: level) }
+        return true
     }
 
     private func moveSlider(_ amount: Double) {
@@ -334,16 +349,23 @@ final class AppState {
         showHUD(action.symbol, level: next)
     }
 
-    func perform(_ action: QuickAction) {
+    @discardableResult
+    func perform(_ action: QuickAction) -> Bool {
         var worked = true
         switch action {
-        case .none: return
+        case .none: return false
         case .toggleMicMute:
-            guard let muted = AudioController.toggleMute(.input) else { return showHUD("mic.slash", "This microphone can’t be muted") }
+            guard let muted = AudioController.toggleMute(.input) else {
+                showHUD("mic.slash", "This microphone can’t be muted")
+                return false
+            }
             micMuted = muted
             showHUD(muted ? "mic.slash.fill" : "mic.fill", muted ? "Microphone muted" : "Microphone on")
         case .toggleAudioMute:
-            guard let muted = AudioController.toggleMute(.output) else { return showHUD("speaker.slash", "This output can’t be muted") }
+            guard let muted = AudioController.toggleMute(.output) else {
+                showHUD("speaker.slash", "This output can’t be muted")
+                return false
+            }
             showHUD(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound muted" : "Sound on")
         case .mediaPlayPause:
             InputSynthesisController.media(.playPause)
@@ -376,11 +398,18 @@ final class AppState {
         }
         if !worked { showHUD("exclamationmark.triangle.fill", "\(action.title) didn’t work") }
         if config.hapticsEnabled { HapticController.tap() }
+        return worked
     }
 
     private func takeScreenshot(selectingArea: Bool) -> Bool {
-        ScreenshotController.shared.capture(selectingArea: selectingArea, collecting: config.collectScreenshots) { count in
-            self.showHUD("photo.on.rectangle", count == 1 ? "1 screenshot in the clipboard" : "\(count) screenshots in the clipboard")
+        ScreenshotController.shared.capture(selectingArea: selectingArea, collecting: config.collectScreenshots) { outcome in
+            let text = switch outcome {
+            case .copied: "Screenshot copied"
+            case .replacedLast: "Last screenshot replaced. Turn on Collect in the menu to keep several"
+            case .collected(1): "1 screenshot in the clipboard"
+            case .collected(let count): "\(count) screenshots in the clipboard"
+            }
+            self.showHUD("photo.on.rectangle", text)
         }
     }
 

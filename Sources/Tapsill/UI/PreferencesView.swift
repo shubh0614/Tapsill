@@ -36,8 +36,8 @@ struct MapTab: View {
             .formStyle(.grouped)
         }
         // Live dots only while this window is the one in use.
-        .onChange(of: windowState, initial: true) { TouchEngine.shared.update { $0.reportTouches = windowState == .key } }
-        .onDisappear { TouchEngine.shared.update { $0.reportTouches = false } }
+        .onChange(of: windowState, initial: true) { TouchMonitor.shared.isLive = windowState == .key }
+        .onDisappear { TouchMonitor.shared.isLive = false }
     }
 }
 

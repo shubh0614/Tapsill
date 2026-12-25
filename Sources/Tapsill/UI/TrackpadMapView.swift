@@ -8,7 +8,16 @@ final class TouchMonitor {
     private(set) var touches: [Touch] = []
     private(set) var surface = Surface(width: 122, height: 74)
 
+    /// Turning it off clears the dots, or a finger that was down at that moment would stay drawn.
+    var isLive = false {
+        didSet {
+            TouchEngine.shared.update { $0.reportTouches = isLive }
+            if !isLive { touches = [] }
+        }
+    }
+
     func update(_ touches: [Touch], _ surface: Surface) {
+        guard isLive else { return }   // a last frame may still be queued
         self.touches = touches
         if self.surface != surface { self.surface = surface }
     }

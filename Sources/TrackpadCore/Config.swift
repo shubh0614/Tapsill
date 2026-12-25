@@ -87,6 +87,7 @@ public struct Config: Codable, Equatable, Sendable {
     public init() {}
 
     public func edge(_ edge: Edge) -> SliderBinding { edges[edge] ?? .init(.none) }
+    public func dial(_ fingers: Int) -> SliderBinding { fingers == 2 ? dials.twoFinger : dials.threeFinger }
     public func corner(_ corner: Corner) -> QuickAction { corners[corner] ?? .none }
     public func tipTap(_ side: Side) -> QuickAction { tipTaps[side] ?? .none }
 
@@ -104,7 +105,8 @@ public struct Config: Codable, Equatable, Sendable {
     /// Reads hand-edited or older files: missing keys take their defaults, numbers are clamped to usable ranges.
     public init(json: Data) throws {
         guard let user = try JSONSerialization.jsonObject(with: json) as? [String: Any],
-              let base = try JSONSerialization.jsonObject(with: Config().json()) as? [String: Any]
+              let base = try JSONSerialization.jsonObject(with: Config().json()) as? [String: Any],
+              !Set(user.keys).isDisjoint(with: base.keys)   // some other JSON file would reset everything to defaults
         else { throw CocoaError(.fileReadCorruptFile) }
         let merged = Self.merge(base, user)
         self = try JSONDecoder().decode(Config.self, from: JSONSerialization.data(withJSONObject: merged))

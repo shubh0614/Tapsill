@@ -6,19 +6,77 @@ import TrackpadCore
 import UniformTypeIdentifiers
 
 /// Development checks: `--probe` reads each control and writes the same value back; `--snapshot <folder>` renders the UI to PNGs;
-/// `--readme <folder>` makes the pictures used in README.md.
+/// `--idle` measures CPU use around the tutorial; `--readme <folder>` makes the pictures used in README.md.
 @MainActor
 enum DebugTools {
     static func runIfRequested() -> Bool {
         let arguments = CommandLine.arguments
         if arguments.contains("--probe") {
             probe()
+        } else if arguments.contains("--idle") {
+            DispatchQueue.main.async { idle(); exit(0) }
+            return true
         } else if let index = arguments.firstIndex(of: "--snapshot"), arguments.count > index + 1 {
             snapshot(to: URL(fileURLWithPath: arguments[index + 1]))
         } else if let index = arguments.firstIndex(of: "--readme"), arguments.count > index + 1 {
             readme(to: URL(fileURLWithPath: arguments[index + 1]))
         } else { return false }
         exit(0)
+    }
+
+    /// CPU use with the tutorial open, hidden and closed. Only the first may cost anything.
+    private static func idle() {
+        func pump(_ seconds: Double) {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                autoreleasepool {
+                    if let event = NSApp.nextEvent(matching: .any, until: min(end, Date().addingTimeInterval(0.1)), inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+                }
+            }
+        }
+        func measure(_ label: String) {
+            pump(1.5)
+            let start = clock()
+            pump(3)
+            print(label, String(format: "%.1f%% CPU, %.0f MB", Double(clock() - start) / Double(CLOCKS_PER_SEC) / 3 * 100, memory()))
+        }
+        let settings = { NSApp.windows.first { $0.toolbarStyle == .preference && $0.isVisible } }
+        measure("never opened")
+        PreferencesWindow.show(.tutorial)
+        measure("open")
+        NSApp.hide(nil)
+        measure("hidden")
+        PreferencesWindow.show(.tutorial)
+        measure("open again")
+        settings()?.close()
+        measure("closed")
+        PreferencesWindow.show(.tutorial)
+        settings()?.close()
+        PreferencesWindow.show(.map)
+        print("reopened at once, still has content", settings()?.contentViewController != nil)
+        settings()?.close()
+        measure("closed again")
+        let contents = NSHashTable<NSViewController>.weakObjects()
+        for round in 1...4 {
+            for _ in 1...5 {
+                autoreleasepool { PreferencesWindow.show(round % 2 == 0 ? .map : .tutorial) }
+                autoreleasepool { if let content = settings()?.contentViewController { contents.add(content) } }
+                pump(0.3)
+                autoreleasepool { settings()?.close() }
+                pump(0.1)
+            }
+            print("after \(round * 5) more openings", String(format: "%.0f MB", memory()),
+                  "contents held", contents.allObjects.count)
+        }
+    }
+
+    /// Megabytes, as Activity Monitor counts them.
+    private static func memory() -> Double {
+        var info = task_vm_info_data_t(), count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4)
+        _ = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return Double(info.phys_footprint) / 1e6
     }
 
     private static func probe() {
@@ -46,11 +104,12 @@ enum DebugTools {
             return true
         }
         try? NSBitmapImageRep(data: drawn.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: sample)
+        let memoryBefore = memory()
         var recognized: String??
         Task.detached { let text = await ScreenshotController.text(in: sample); await MainActor.run { recognized = text } }
         let deadline = Date().addingTimeInterval(90)   // the first run prepares the recognizer
         while recognized == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
-        print("text", (recognized ?? nil)?.debugDescription ?? "none")
+        print("text", (recognized ?? nil)?.debugDescription ?? "none", String(format: "memory %.0f → %.0f MB", memoryBefore, memory()))
         // Interrupt the HUD at several points of its fade; it must be fully visible again each time.
         for interrupt in [0.82, 0.9, 0.98, 1.0, 1.02] {
             FloatingHUD.shared.show(symbol: "sun.max.fill", text: nil, level: 0.4, at: .bottom)
@@ -65,10 +124,14 @@ enum DebugTools {
         let muted = AudioController.isMuted(.output) == true   // writing a level would unmute
         print("volume", volume as Any, "write", muted ? "skipped" : volume.map { AudioController.setVolume($0) } as Any)
         print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
+        var notices = 0
+        AudioController.onMicrophoneChange { notices += 1 }
         if let microphone = AudioController.device(.input), let muted = AudioController.isMuted(.input) {
             let changed = AudioController.setMuted(!muted, .input, on: microphone), after = AudioController.isMuted(.input)
             let restored = AudioController.setMuted(muted, .input, on: microphone)
             print("microphone mute works", changed && after == !muted, "restored", restored && AudioController.isMuted(.input) == muted)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            print("microphone changes noticed", notices)
         }
         let target = BrightnessController.target(allowDDC: true)
         let brightness = target.flatMap(BrightnessController.brightness)

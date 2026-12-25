@@ -22,7 +22,7 @@ enum Lesson: Hashable {
     func slider(_ config: Config) -> SliderBinding? {
         switch self {
         case .edge(let edge): config.edge(edge)
-        case .dial(let fingers): fingers == 2 ? config.dials.twoFinger : config.dials.threeFinger
+        case .dial(let fingers): config.dial(fingers)
         default: nil
         }
     }

@@ -208,7 +208,7 @@ public final class GestureStateMachine {
         if case .dialing(let fingers) = state {
             guard landed.isEmpty, lifted.isEmpty else { state = .cancelled; return [] }
             let turned = rotate(touches)
-            let binding = fingers == 2 ? config.dials.twoFinger : config.dials.threeFinger
+            let binding = config.dial(fingers)
             let amount = -turned / .pi * binding.sensitivity
             return amount == 0 ? [] : [.dialMoved(fingers: fingers, binding.inverted ? -amount : amount)]
         }
@@ -256,7 +256,7 @@ public final class GestureStateMachine {
             state = .consumed
             return [.window(gesture)]
         }
-        if config.gestures.rotaryDials, abs(rotation) > 10 * .pi / 180 {
+        if dialWorks(touches.count, config), abs(rotation) > 10 * .pi / 180 {
             state = .dialing(touches.count)
             return [.dialBegan(fingers: touches.count)]
         }
@@ -268,11 +268,15 @@ public final class GestureStateMachine {
         lastLanding = time
     }
 
+    private func dialWorks(_ fingers: Int, _ config: Config) -> Bool {
+        config.gestures.rotaryDials && config.dial(fingers).action != .none
+    }
+
     private func updateCapture(_ config: Config) {
         let g = config.gestures
         multiFingerCapture = config.activationModifier != .alwaysOn && (
-            tracks.count == 2 && (g.rotaryDials || g.windowSnapping || g.tipTapTabSwitch)
-            || tracks.count == 3 && (g.rotaryDials || g.threeFingerMiddleClick || g.tipTapTabSwitch))
+            tracks.count == 2 && (dialWorks(2, config) || g.windowSnapping || g.tipTapTabSwitch)
+            || tracks.count == 3 && (dialWorks(3, config) || g.threeFingerMiddleClick || g.tipTapTabSwitch))
     }
 
     private func tipTapSide(_ id: Int32, time: Double) -> Side? {
