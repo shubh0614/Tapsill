@@ -29,6 +29,7 @@ extension ContinuousAction {
         case .keyboardBacklight: "Keyboard backlight"
         case .zoom: "Zoom in and out"
         case .mediaScrub: "Skip through media (arrow keys)"
+        case .undo: "Undo and redo"
         }
     }
     var symbol: String {
@@ -39,6 +40,26 @@ extension ContinuousAction {
         case .keyboardBacklight: "light.max"
         case .zoom: "plus.magnifyingglass"
         case .mediaScrub: "forward.fill"
+        case .undo: "arrow.uturn.backward"
+        }
+    }
+
+    /// What sliding each way does, to finish a sentence such as "Up …, down …".
+    var directions: (more: String, less: String) {
+        switch self {
+        case .zoom: ("to zoom in", "to zoom out")
+        case .mediaScrub: ("to skip ahead", "to go back")
+        case .undo: ("to redo", "to undo")
+        default: ("for more", "for less")
+        }
+    }
+
+    /// Indicator text while undoing; `steps` is negative for undo.
+    static func undoStatus(_ steps: Int) -> String {
+        switch steps {
+        case 0: "Back where you started"
+        case ..<0: steps == -1 ? "Undo 1 step" : "Undo \(-steps) steps"
+        default: steps == 1 ? "Redo 1 step" : "Redo \(steps) steps"
         }
     }
 }

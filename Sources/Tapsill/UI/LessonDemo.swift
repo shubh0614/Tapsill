@@ -62,7 +62,9 @@ struct LessonDemo: View {
             return [Finger(x: 0.5 + 0.16 * cos(angle), y: 0.5 + 0.16 * sin(angle))]
         case .edge(let edge):
             guard touching else { return [] }
-            let along = 0.25 + 0.5 * (config.edge(edge).inverted ? 1 - sweep : sweep)
+            // Undo is the direction people came for, so that demo slides back first.
+            let backwards = config.edge(edge).inverted != (config.edge(edge).action == .undo)
+            let along = 0.25 + 0.5 * (backwards ? 1 - sweep : sweep)
             return switch edge {
             case .left: [Finger(x: rim, y: along)]
             case .right: [Finger(x: 1 - rim, y: along)]
@@ -164,6 +166,8 @@ struct LessonDemo: View {
         } else if let slider = lesson.slider(config) {
             if slider.action.hasLevel {
                 indicator(HUDContent(symbol: slider.action.symbol, level: Float(0.3 + 0.55 * sweep)), shown: progress > 0.25)
+            } else if slider.action == .undo {
+                indicator(HUDContent(symbol: slider.action.symbol, text: ContinuousAction.undoStatus(-Int((sweep * 5).rounded()))), shown: sweep > 0.1)
             } else {
                 indicator(HUDContent(symbol: slider.action.symbol, text: slider.action.title), shown: progress > 0.25 && slider.action != .none)
             }

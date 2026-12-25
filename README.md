@@ -25,7 +25,11 @@ Gestures respond only while the activation key is held, so scrolling, clicking a
 | :---: | :---: | :---: |
 | <img src="docs/images/volume.gif" width="270" alt="Sliding the right edge changes the volume"> | <img src="docs/images/brightness.gif" width="270" alt="Sliding the left edge changes the display brightness"> | <img src="docs/images/keyboard-light.gif" width="270" alt="Sliding the top edge changes the keyboard backlight"> |
 
-The bottom edge is free for you to assign. Edges can also zoom, or skip through media with the arrow keys. You feel small clicks as the level changes, and an indicator shows it on screen:
+**Bottom edge: undo and redo.** Slide left to step back through your changes, and right to redo them. It works in any app that uses ⌘Z and ⇧⌘Z.
+
+<img src="docs/images/undo.gif" width="380" alt="Sliding left along the bottom edge undoes several steps">
+
+Any edge can also zoom, or skip through media with the arrow keys. You feel small clicks as the level changes, and an indicator shows it on screen:
 
 <img src="docs/images/indicator.png" width="274" alt="On-screen indicator showing the volume at 62%">
 

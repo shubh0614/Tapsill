@@ -44,6 +44,7 @@ final class AppState {
         var raw: Double
         var applied: Float
         var display: BrightnessController.Target?
+        var steps = 0   // net undo and redo steps
     }
 
     private init() {
@@ -234,7 +235,7 @@ final class AppState {
         var level: Float?
         switch binding.action {
         case .none: return
-        case .zoom, .mediaScrub: level = 0
+        case .zoom, .mediaScrub, .undo: level = 0
         case .systemVolume: level = AudioController.volume()
         case .keyboardBacklight: level = KeyboardLightController.brightness
         case .displayBrightness:
@@ -264,11 +265,17 @@ final class AppState {
             session.raw -= Double(steps) / 16
             for _ in 0..<abs(steps) {
                 switch (action, steps > 0) {
+                case (.undo, true): InputSynthesisController.command("z", shift: true)
+                case (.undo, false): InputSynthesisController.command("z")
                 case (.zoom, true): InputSynthesisController.command("=", "+")
                 case (.zoom, false): InputSynthesisController.command("-")
                 case (_, true): InputSynthesisController.key(124)                     // →
                 case (_, false): InputSynthesisController.key(123)                    // ←
                 }
+            }
+            if action == .undo {
+                session.steps += steps
+                showHUD(steps < 0 ? "arrow.uturn.backward" : "arrow.uturn.forward", ContinuousAction.undoStatus(session.steps))
             }
             if config.hapticsEnabled, session.binding.haptic == .detents { HapticController.tap() }
             return

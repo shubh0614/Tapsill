@@ -15,7 +15,7 @@ public enum Side: String, Codable, CodingKeyRepresentable, CaseIterable, Sendabl
 
 /// Actions driven by a sliding or rotating amount.
 public enum ContinuousAction: String, Codable, CaseIterable, Sendable {
-    case none, systemVolume, displayBrightness, keyboardBacklight, zoom, mediaScrub
+    case none, systemVolume, displayBrightness, keyboardBacklight, zoom, mediaScrub, undo
 }
 
 /// One-shot actions. Stored as a plain string; two of them carry a value, e.g. "openApp:com.apple.Safari".

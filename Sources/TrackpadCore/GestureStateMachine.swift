@@ -154,7 +154,9 @@ public final class GestureStateMachine {
     private func edges(at touch: Touch, _ config: Config) -> [Edge] {
         let rim = config.rimWidthPercent * surface.width
         return Edge.allCases.filter { edge in
-            guard config.edge(edge).action != .none else { return false }
+            let action = config.edge(edge).action
+            // Without a key to hold, a resting palm could undo work.
+            guard action != .none, action != .undo || config.activationModifier != .alwaysOn else { return false }
             switch edge {
             case .left: return touch.x < rim
             case .right: return touch.x > surface.width - rim

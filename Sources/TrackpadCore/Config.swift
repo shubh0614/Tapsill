@@ -61,7 +61,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var collectScreenshots = false
     public var edges: [Edge: SliderBinding] = [
         .left: .init(.displayBrightness), .right: .init(.systemVolume),
-        .top: .init(.keyboardBacklight), .bottom: .init(.none),
+        .top: .init(.keyboardBacklight), .bottom: .init(.undo),
     ]
     public var corners: [Corner: QuickAction] = [
         .topLeft: .toggleMicMute, .topRight: .toggleAudioMute,

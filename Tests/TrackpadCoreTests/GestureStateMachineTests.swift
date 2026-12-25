@@ -57,6 +57,7 @@ final class GestureStateMachineTests: XCTestCase {
     }
 
     func testDisabledEdgeIsLeftAlone() {
+        config.edges[.bottom]!.action = .none
         frame([(60, 2)])
         XCTAssertFalse(machine.isCapturing)
     }
@@ -67,6 +68,13 @@ final class GestureStateMachineTests: XCTestCase {
         frame([(120, 72)]); XCTAssertEqual(frame([(110, 72)]), [.slideBegan(.top)])
         frame([])
         frame([(120, 72)]); XCTAssertEqual(frame([(120, 60)]), [.slideBegan(.right)])
+    }
+
+    func testUndoEdgeNeedsAKey() {
+        frame([(60, 2)]); XCTAssertEqual(frame([(50, 2)]), [.slideBegan(.bottom)])
+        frame([])
+        config.activationModifier = .alwaysOn
+        frame([(60, 2)]); XCTAssertEqual(frame([(50, 2)]), [])
     }
 
     func testThreeFingerTap() {

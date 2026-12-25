@@ -84,15 +84,16 @@ enum Lesson: Hashable {
                 ? "No key is needed for edges, corners and the three-finger tap. TipTaps, dials and window gestures need one, which you can choose in Safety & Feel."
                 : "Without \(key.title), the trackpad works as usual. Hold \(key.title) first, then touch the trackpad to use any gesture. Let go to stop."
         case .edge(let edge):
+            let words = config.edge(edge).action.directions
             let reversed = config.edge(edge).inverted
-            text = edge.isVertical ? "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Down" : "Up") for more, \(reversed ? "up" : "down") for less."
-                : "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Left" : "Right") for more, \(reversed ? "right" : "left") for less."
+            text = edge.isVertical ? "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Down" : "Up") \(words.more), \(reversed ? "up" : "down") \(words.less)."
+                : "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Left" : "Right") \(words.more), \(reversed ? "right" : "left") \(words.less)."
         case .corner(let corner): text = "tap the \(corner.title.lowercased()) with one finger and lift quickly."
         case .middleClick: text = "tap anywhere away from the edges with three fingers together. On a link, this opens a new tab."
         case .tipTap(let side): text = "rest one finger and tap with another to its \(side.rawValue). Keep the first finger down to repeat."
         case .dial(let fingers):
             let reversed = slider(config)!.inverted
-            text = "place \(fingers == 2 ? "two" : "three") fingers and twist them like a knob. \(reversed ? "Counterclockwise" : "Clockwise") for more."
+            text = "place \(fingers == 2 ? "two" : "three") fingers and twist them like a knob. \(reversed ? "Counterclockwise" : "Clockwise") \(slider(config)!.action.directions.more)."
         case .window(.pinchIn): text = "with the pointer over a window’s title bar, pinch two fingers together. This presses ⌘W, which closes just the tab in some apps."
         case .window(let gesture): text = "with the pointer over a window’s title bar, swipe two fingers \(gesture)."
         }
@@ -113,7 +114,7 @@ enum Lesson: Hashable {
 
     /// Sends clicks or keys, or moves windows. Levels, muting and screenshots work without it.
     func needsAccessibility(_ config: Config) -> Bool {
-        if let slider = slider(config) { return slider.action == .zoom || slider.action == .mediaScrub }
+        if let slider = slider(config) { return !slider.action.hasLevel }
         if let action = quickAction(config) {
             return [.mediaPlayPause, .mediaNext, .mediaPrevious, .previousTab, .nextTab].contains(action)
         }
@@ -133,6 +134,7 @@ enum Lesson: Hashable {
         }
         if let toggle, !config.gestures[keyPath: toggle] { return .switchedOff(toggle) }
         if slider(config)?.action == ContinuousAction.none || quickAction(config) == QuickAction.none { return .noAction }
+        if case .edge(let edge) = self, config.edge(edge).action == .undo, config.activationModifier == .alwaysOn { return .needsKey }
         switch self {
         case .tipTap, .dial, .window: return config.activationModifier == .alwaysOn ? .needsKey : nil
         default: return nil

@@ -107,7 +107,7 @@ enum DebugTools {
         config.gestures.rotaryDials = true
         config.gestures.windowSnapping = true
         let lessons: [(String, Lesson)] = [
-            ("volume", .edge(.right)), ("brightness", .edge(.left)), ("keyboard-light", .edge(.top)),
+            ("volume", .edge(.right)), ("brightness", .edge(.left)), ("keyboard-light", .edge(.top)), ("undo", .edge(.bottom)),
             ("mute-mic", .corner(.topLeft)), ("screenshot", .corner(.bottomRight)), ("middle-click", .middleClick),
             ("next-tab", .tipTap(.right)), ("dial", .dial(2)), ("window-left", .window(.left)), ("window-close", .window(.pinchIn)),
         ]
