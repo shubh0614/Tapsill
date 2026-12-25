@@ -124,6 +124,14 @@ enum DebugTools {
         let muted = AudioController.isMuted(.output) == true   // writing a level would unmute
         print("volume", volume as Any, "write", muted ? "skipped" : volume.map { AudioController.setVolume($0) } as Any)
         print("output muted", AudioController.isMuted(.output) as Any, "mic muted", AudioController.isMuted(.input) as Any)
+        // Record ⇧⌘K the way a user would, then check Escape cancels.
+        var recorded: [String] = []
+        for (code, flags) in [(40, [.command, .shift]), (53, []), (124, .control)] as [(UInt16, NSEvent.ModifierFlags)] {
+            ShortcutRecorder.shared.start(UUID()) { recorded.append($0.title) }
+            NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                             characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
+        }
+        print("shortcuts recorded", recorded, "still listening", ShortcutRecorder.shared.field != nil)
         var notices = 0
         AudioController.onMicrophoneChange { notices += 1 }
         if let microphone = AudioController.device(.input), let muted = AudioController.isMuted(.input) {
@@ -221,6 +229,15 @@ enum DebugTools {
             RunLoop.main.run(until: Date().addingTimeInterval(1))
             if let frame = window.contentView?.superview { save(frame, folder.appending(path: "settings-\(tab).png")) }
         }
+        // Browser zoom, as an example of a shortcut for each direction.
+        let main = state.config
+        state.config.edges[.right]!.action = .pressKeys
+        state.config.edges[.right]!.more = KeyCombo([.command], code: 24, name: "=")
+        state.config.edges[.right]!.less = KeyCombo([.command], code: 27, name: "-")
+        tabs.selectedTabViewItemIndex = 0
+        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        if let frame = window.contentView?.superview { save(frame, folder.appending(path: "settings-shortcuts.png")) }
+        state.config = main
         window.orderOut(nil)
 
         let panel = Color(nsColor: .windowBackgroundColor)
@@ -269,6 +286,22 @@ enum DebugTools {
             render(TutorialTab(selection: lesson).environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
                 .background(.background), folder.appending(path: "tutorial-\(name).png"))
         }
+        state.stage()   // never saved
+        let combo = KeyCombo([.command, .shift], code: 40, name: "K")
+        state.config.edges[.right]!.action = .pressKeys
+        state.config.edges[.right]!.more = combo
+        state.config.corners[.topLeft] = .pressKeys(combo)
+        state.config.gestures.tipTapTabSwitch = true
+        state.config.tipTaps = [.left: .pressKeys(combo), .right: .pressKeys(nil)]
+        for tab in [PreferencesWindow.Tab.map, .gestures] {
+            render(tab.view.environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height).background(.background),
+                   folder.appending(path: "keys-\(tab.rawValue).png"))
+        }
+        for (name, lesson) in [("edge", Lesson.edge(.right)), ("corner", .corner(.topLeft))] {
+            render(TutorialTab(selection: lesson).environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
+                .background(.background), folder.appending(path: "keys-tutorial-\(name).png"))
+        }
+        state.config = Config()
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for tab in PreferencesWindow.Tab.allCases {

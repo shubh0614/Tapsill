@@ -77,6 +77,14 @@ final class GestureStateMachineTests: XCTestCase {
         frame([(60, 2)]); XCTAssertEqual(frame([(50, 2)]), [])
     }
 
+    func testShortcutEdgeNeedsAKey() {
+        config.edges[.left]!.action = .pressKeys
+        frame([(3, 30)]); XCTAssertEqual(frame([(3, 40)]), [.slideBegan(.left)])
+        frame([])
+        config.activationModifier = .alwaysOn
+        frame([(3, 30)]); XCTAssertEqual(frame([(3, 40)]), [])
+    }
+
     func testHoldToTalkLastsUntilTheFingerLifts() {
         frame([(3, 72)])
         XCTAssertEqual(frame([(3, 72)], after: 0.2), [])
@@ -202,6 +210,19 @@ final class ConfigTests: XCTestCase {
         XCTAssertNil(HapticStyle.quarter(from: 0.3, to: 0.4))
         XCTAssertEqual(HapticStyle.quarter(from: 0.1, to: 0.8), 3, "only the last one on a fast slide")
         XCTAssertEqual(HapticStyle.quarter(from: 0.9, to: 0.1), 1)
+    }
+
+    func testShortcutsAreSaved() throws {
+        let combo = KeyCombo([.command, .shift], code: 40, name: "K")
+        XCTAssertEqual(combo.text, "shift+command:40:K")
+        var config = Config()
+        config.corners[.topLeft] = .pressKeys(combo)
+        config.corners[.topRight] = .pressKeys(nil)
+        config.corners[.bottomLeft] = .pressKeys(KeyCombo([], code: 41, name: ":"))
+        config.edges[.left]!.action = .pressKeys
+        config.edges[.left]!.more = combo
+        XCTAssertEqual(try Config(json: config.json()), config)
+        for bad in ["K", "command:40:", "command:900:K", "hyper:40:K", "command::K"] { XCTAssertNil(KeyCombo(text: bad), bad) }
     }
 
     func testUnrelatedFileIsRejected() {

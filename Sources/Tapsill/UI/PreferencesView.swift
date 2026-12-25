@@ -20,7 +20,7 @@ struct MapTab: View {
                 case .edge(let edge):
                     Section(edge.title) {
                         SliderBindingEditor(binding: Binding(get: { state.config.edge(edge) }, set: { state.config.edges[edge] = $0 }),
-                                            gesture: edge.isVertical ? "Slide up or down" : "Slide left or right")
+                                            gesture: edge.isVertical ? "Slide up or down" : "Slide left or right", ways: edge.ways)
                     }
                 case .corner(let corner):
                     Section(corner.title) {
@@ -44,11 +44,13 @@ struct MapTab: View {
 struct SliderBindingEditor: View {
     @Binding var binding: SliderBinding
     var gesture: String
+    var ways: (more: String, less: String)
 
     var body: some View {
         Picker(gesture, selection: $binding.action) {
             ForEach(ContinuousAction.allCases, id: \.self) { Text($0.title).tag($0) }
         }
+        if binding.action == .pressKeys { SliderShortcuts(binding: $binding, ways: ways) }
         if binding.action != .none {
             LabeledContent("Sensitivity") {
                 Slider(value: $binding.sensitivity, in: 0.25...3) { Text("Sensitivity") } minimumValueLabel: { Text("Low") } maximumValueLabel: { Text("High") }
@@ -63,13 +65,13 @@ struct SliderBindingEditor: View {
                     Text("One click at 25%, two at 50%, three at 75%, and four at either end.")
                 }
             }
-            Toggle("Reverse direction", isOn: $binding.inverted)
+            if binding.action != .pressKeys { Toggle("Reverse direction", isOn: $binding.inverted) }
         }
     }
 }
 
 struct QuickActionPicker: View {
-    private enum Kind: Hashable { case simple(QuickAction), app, shortcut }
+    private enum Kind: Hashable { case simple(QuickAction), keys, app, shortcut }
 
     let title: String
     @Binding var action: QuickAction
@@ -83,6 +85,7 @@ struct QuickActionPicker: View {
         Picker(title, selection: Binding(get: { kind }, set: select)) {
             ForEach(QuickAction.choices, id: \.self) { Text($0.title).tag(Kind.simple($0)) }
             Divider()
+            Text("Press a keyboard shortcut").tag(Kind.keys)
             Text("Open an app…").tag(Kind.app)
             Text("Run a shortcut").tag(Kind.shortcut)
         }
@@ -92,12 +95,14 @@ struct QuickActionPicker: View {
         case .runShortcut(let name):
             TextField("Shortcut name", text: Binding(get: { name }, set: { action = .runShortcut($0) }),
                       prompt: Text("Exactly as it appears in Shortcuts"))
+        case .pressKeys(let combo): ShortcutField(title: "Shortcut", combo: Binding(get: { combo }, set: { action = .pressKeys($0) }))
         default: EmptyView()
         }
     }
 
     private var kind: Kind {
         switch action {
+        case .pressKeys: .keys
         case .openApp: .app
         case .runShortcut: .shortcut
         default: .simple(action)
@@ -107,6 +112,7 @@ struct QuickActionPicker: View {
     private func select(_ kind: Kind) {
         switch kind {
         case .simple(let choice): action = choice
+        case .keys: action = .pressKeys(nil)
         case .app: if let id = chooseApp() { action = .openApp(id) }
         case .shortcut: action = .runShortcut("")
         }
@@ -148,8 +154,8 @@ struct GesturesTab: View {
                 }
             }
             if state.config.gestures.rotaryDials {
-                Section("Two-finger dial") { SliderBindingEditor(binding: $state.config.dials.twoFinger, gesture: "Twist") }
-                Section("Three-finger dial") { SliderBindingEditor(binding: $state.config.dials.threeFinger, gesture: "Twist") }
+                Section("Two-finger dial") { SliderBindingEditor(binding: $state.config.dials.twoFinger, gesture: "Twist", ways: ("Clockwise", "Counterclockwise")) }
+                Section("Three-finger dial") { SliderBindingEditor(binding: $state.config.dials.threeFinger, gesture: "Twist", ways: ("Clockwise", "Counterclockwise")) }
             }
             Section {
                 Toggle(isOn: $state.config.gestures.windowSnapping) {
@@ -303,6 +309,9 @@ private struct ProfileEditor: View {
                     Divider()
                     ForEach(ContinuousAction.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
+                if let own = profile.edges?[edge], own.action == .pressKeys {
+                    SliderShortcuts(binding: Binding(get: { own }, set: { profile.edges?[edge] = $0 }), ways: edge.ways)
+                }
             }
         }
         DisclosureGroup("Corners") {
@@ -319,14 +328,18 @@ private struct ProfileEditor: View {
         }
     }
 
-    private func quick(_ title: String, _ main: QuickAction, _ selection: Binding<QuickAction?>) -> some View {
-        Picker(title, selection: selection) {
+    @ViewBuilder private func quick(_ title: String, _ main: QuickAction, _ selection: Binding<QuickAction?>) -> some View {
+        let combo: KeyCombo?? = if case .pressKeys(let combo)? = selection.wrappedValue { combo } else { nil }
+        // Every recorded shortcut counts as the same menu choice.
+        Picker(title, selection: Binding(get: { combo == nil ? selection.wrappedValue : .pressKeys(nil) }, set: { selection.wrappedValue = $0 })) {
             Text("Main setting (\(main.title))").tag(QuickAction?.none)
             Divider()
             ForEach(QuickAction.choices, id: \.self) { Text($0.title).tag(Optional($0)) }
+            Text("Press a keyboard shortcut").tag(Optional(QuickAction.pressKeys(nil)))
             // Set by editing the settings file.
-            if let current = selection.wrappedValue, !QuickAction.choices.contains(current) { Text(current.title).tag(Optional(current)) }
+            if combo == nil, let current = selection.wrappedValue, !QuickAction.choices.contains(current) { Text(current.title).tag(Optional(current)) }
         }
+        if let combo { ShortcutField(title: "Shortcut", combo: Binding(get: { combo }, set: { selection.wrappedValue = .pressKeys($0) })) }
     }
 
     private static func changed<K: Hashable, V>(_ old: [K: V]?, _ key: K, _ value: V?) -> [K: V]? {

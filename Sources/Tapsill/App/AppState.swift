@@ -286,6 +286,12 @@ final class AppState {
         switch binding.action {
         case .none: return false
         case .zoom, .mediaScrub, .undo: level = 0
+        case .pressKeys:
+            guard binding.more != nil || binding.less != nil else {
+                showHUD(binding.action.symbol, "No shortcut recorded yet")
+                return false
+            }
+            level = 0
         case .systemVolume: level = AudioController.volume()
         case .keyboardBacklight: level = KeyboardLightController.brightness
         case .displayBrightness:
@@ -318,6 +324,7 @@ final class AppState {
                 switch (action, steps > 0) {
                 case (.undo, true): InputSynthesisController.command("z", shift: true)
                 case (.undo, false): InputSynthesisController.command("z")
+                case (.pressKeys, let more): (more ? session.binding.more : session.binding.less).map(InputSynthesisController.press)
                 case (.zoom, true): InputSynthesisController.command("=", "+")
                 case (.zoom, false): InputSynthesisController.command("-")
                 case (_, true): InputSynthesisController.key(124)                     // →
@@ -389,6 +396,12 @@ final class AppState {
         case .lockScreen: worked = InputSynthesisController.lockScreen()
         case .previousTab: InputSynthesisController.switchTab(forward: false)
         case .nextTab: InputSynthesisController.switchTab(forward: true)
+        case .pressKeys(let combo):
+            guard let combo else {
+                showHUD("keyboard", "No shortcut recorded yet")
+                return false
+            }
+            InputSynthesisController.press(combo)
         case .openApp(let id):
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
                 NSWorkspace.shared.openApplication(at: url, configuration: .init())

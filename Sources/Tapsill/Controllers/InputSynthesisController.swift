@@ -1,4 +1,5 @@
 import AppKit
+import TrackpadCore
 
 enum InputSynthesisController {
     enum MediaKey: Int { case playPause = 16, next = 17, previous = 18 }   // NX_KEYTYPE_*
@@ -21,6 +22,17 @@ enum InputSynthesisController {
             event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }
+    }
+
+    static func press(_ combo: KeyCombo) {
+        let flags: [KeyCombo.Modifier: CGEventFlags] = [.control: .maskControl, .option: .maskAlternate, .shift: .maskShift, .command: .maskCommand]
+        var all = combo.modifiers.reduce(into: CGEventFlags()) { $0.insert(flags[$1]!) }
+        // Real arrow and function keys carry these too, and macOS shortcuts such as ⌃→ look for them.
+        let arrows: Set<UInt16> = [123, 124, 125, 126]
+        let functions: Set<UInt16> = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90, 115, 116, 117, 119, 121]
+        if arrows.contains(combo.code) { all.formUnion([.maskSecondaryFn, .maskNumericPad]) }
+        if functions.contains(combo.code) { all.insert(.maskSecondaryFn) }
+        key(combo.code, all)
     }
 
     /// Presses ⌘ with the first of these characters that the current keyboard layout has.

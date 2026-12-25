@@ -30,6 +30,7 @@ extension ContinuousAction {
         case .zoom: "Zoom in and out"
         case .mediaScrub: "Skip through media (arrow keys)"
         case .undo: "Undo and redo"
+        case .pressKeys: "Keyboard shortcuts"
         }
     }
     var symbol: String {
@@ -41,6 +42,7 @@ extension ContinuousAction {
         case .zoom: "plus.magnifyingglass"
         case .mediaScrub: "forward.fill"
         case .undo: "arrow.uturn.backward"
+        case .pressKeys: "keyboard"
         }
     }
 
@@ -61,6 +63,14 @@ extension ContinuousAction {
         case ..<0: steps == -1 ? "Undo 1 step" : "Undo \(-steps) steps"
         default: steps == 1 ? "Redo 1 step" : "Redo \(steps) steps"
         }
+    }
+}
+
+extension SliderBinding {
+    var directions: (more: String, less: String) {
+        guard action == .pressKeys else { return action.directions }
+        let words = { (combo: KeyCombo?) in combo.map { "to press \($0.title)" } ?? "does nothing" }
+        return (words(more), words(less))
     }
 }
 
@@ -86,6 +96,7 @@ extension QuickAction {
         case .nextTab: "Next tab"
         case .openApp(let id): "Open \(appName(id))"
         case .runShortcut(let name): "Run shortcut \(name)"
+        case .pressKeys(let combo): "Press \(combo?.title ?? "a keyboard shortcut")"
         }
     }
     var symbol: String {
@@ -104,6 +115,7 @@ extension QuickAction {
         case .nextTab: "arrow.right.square"
         case .openApp: "app.fill"
         case .runShortcut: "square.stack.3d.up.fill"
+        case .pressKeys: "keyboard"
         }
     }
 }
@@ -128,6 +140,11 @@ extension Edge {
         case .bottom: "Bottom edge"
         }
     }
+}
+
+extension Edge {
+    /// Names for the two ways of sliding.
+    var ways: (more: String, less: String) { isVertical ? ("Slide up", "Slide down") : ("Slide right", "Slide left") }
 }
 
 extension Corner {

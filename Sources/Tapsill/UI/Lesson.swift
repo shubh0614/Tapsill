@@ -91,7 +91,7 @@ enum Lesson: Hashable {
                 ? "No key is needed for edges, corners and the three-finger tap. TipTaps, dials and window gestures need one, which you can choose in Safety & Feel."
                 : "Without \(key.title), the trackpad works as usual. Hold \(key.title) first, then touch the trackpad to use any gesture. Let go to stop."
         case .edge(let edge):
-            let words = config.edge(edge).action.directions
+            let words = config.edge(edge).directions
             let reversed = config.edge(edge).inverted
             text = edge.isVertical ? "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Down" : "Up") \(words.more), \(reversed ? "up" : "down") \(words.less)."
                 : "slide one finger along the \(edge.rawValue) edge. \(reversed ? "Left" : "Right") \(words.more), \(reversed ? "right" : "left") \(words.less)."
@@ -101,7 +101,7 @@ enum Lesson: Hashable {
         case .tipTap(let side): text = "rest one finger and tap with another to its \(side.rawValue). Keep the first finger down to repeat."
         case .dial(let fingers):
             let reversed = slider(config)!.inverted
-            text = "place \(fingers == 2 ? "two" : "three") fingers and twist them like a knob. \(reversed ? "Counterclockwise" : "Clockwise") \(slider(config)!.action.directions.more)."
+            text = "place \(fingers == 2 ? "two" : "three") fingers and twist them like a knob. \(reversed ? "Counterclockwise" : "Clockwise") \(slider(config)!.directions.more)."
         case .window(.pinchIn): text = "with the pointer over a window’s title bar, pinch two fingers together. This presses ⌘W, which closes just the tab in some apps."
         case .window(let gesture): text = "with the pointer over a window’s title bar, swipe two fingers \(gesture)."
         }
@@ -128,6 +128,7 @@ enum Lesson: Hashable {
     func needsAccessibility(_ config: Config) -> Bool {
         if let slider = slider(config) { return !slider.action.hasLevel }
         if let action = quickAction(config) {
+            if case .pressKeys = action { return true }
             return [.mediaPlayPause, .mediaNext, .mediaPrevious, .previousTab, .nextTab].contains(action)
         }
         return self != .key && self != .talk
@@ -147,7 +148,9 @@ enum Lesson: Hashable {
         if self == .talk, Self.talkCorner(config) == nil { return .noAction }
         if let toggle, !config.gestures[keyPath: toggle] { return .switchedOff(toggle) }
         if slider(config)?.action == ContinuousAction.none || quickAction(config) == QuickAction.none { return .noAction }
-        if case .edge(let edge) = self, config.edge(edge).action == .undo, config.activationModifier == .alwaysOn { return .needsKey }
+        if quickAction(config) == .pressKeys(nil) { return .noAction }
+        if let slider = slider(config), slider.action == .pressKeys, slider.more == nil, slider.less == nil { return .noAction }
+        if case .edge(let edge) = self, config.edge(edge).action.needsKey, config.activationModifier == .alwaysOn { return .needsKey }
         switch self {
         case .tipTap, .dial, .window, .talk: return config.activationModifier == .alwaysOn ? .needsKey : nil
         default: return nil

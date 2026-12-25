@@ -23,16 +23,20 @@ public struct SliderBinding: Codable, Equatable, Sendable {
     public var sensitivity = 1.0
     public var inverted = false
     public var haptic = HapticStyle.landmarks
+    /// For `.pressKeys`: what each direction presses.
+    public var more, less: KeyCombo?
 
     public init(_ action: ContinuousAction) { self.action = action }
 
-    enum CodingKeys: String, CodingKey { case action, sensitivity, inverted, haptic }
+    enum CodingKeys: String, CodingKey { case action, sensitivity, inverted, haptic, more, less }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         action = try c.decode(ContinuousAction.self, forKey: .action)
         sensitivity = try c.decodeIfPresent(Double.self, forKey: .sensitivity) ?? 1
         inverted = try c.decodeIfPresent(Bool.self, forKey: .inverted) ?? false
         haptic = try c.decodeIfPresent(HapticStyle.self, forKey: .haptic) ?? .landmarks
+        more = try c.decodeIfPresent(KeyCombo.self, forKey: .more)
+        less = try c.decodeIfPresent(KeyCombo.self, forKey: .less)
     }
 }
 

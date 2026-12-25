@@ -178,8 +178,7 @@ public final class GestureStateMachine {
         let rim = config.rimWidthPercent * surface.width
         return Edge.allCases.filter { edge in
             let action = config.edge(edge).action
-            // Without a key to hold, a resting palm could undo work.
-            guard action != .none, action != .undo || config.activationModifier != .alwaysOn else { return false }
+            guard action != .none, !action.needsKey || config.activationModifier != .alwaysOn else { return false }
             switch edge {
             case .left: return touch.x < rim
             case .right: return touch.x > surface.width - rim

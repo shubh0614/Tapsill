@@ -45,7 +45,7 @@ An indicator also shows the level on screen:
 | :---: | :---: |
 | <img src="docs/images/mute-mic.gif" width="380" alt="Tapping the top-left corner mutes the microphone"> | <img src="docs/images/screenshot.gif" width="380" alt="Tapping the bottom-right corner starts an area screenshot"> |
 
-The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, copy text from an area, open an app or run a shortcut.
+The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, copy text from an area, press a keyboard shortcut, open an app or run a shortcut from the Shortcuts app.
 
 ### Hold a corner to talk
 
@@ -72,6 +72,14 @@ These are off until you turn them on in Settings.
 | <img src="docs/images/dial.gif" width="270" alt="Twisting two fingers changes the volume like a knob"> | <img src="docs/images/window-left.gif" width="270" alt="Swiping left on a title bar fills the left half of the screen"> | <img src="docs/images/window-close.gif" width="270" alt="Pinching on a title bar closes the window"> |
 
 Two fingers control volume and three control brightness. Swipe left or right to fill half the screen, up to fill it, and down to minimize.
+
+### Use your own keyboard shortcuts
+
+Any corner, TipTap, edge or dial can press a shortcut you choose. Pick **Press a keyboard shortcut** (**Keyboard shortcuts** for edges and dials), click **Record Shortcut** and press the keys. Edges and dials take one shortcut for each direction, and repeat it as you keep moving.
+
+<img src="docs/images/settings-shortcuts.png" width="600" alt="Right edge set to press Command-equals when sliding up and Command-minus when sliding down">
+
+With app profiles, the same corner can press a different shortcut in each app. Shortcuts that macOS keeps for itself, such as ⌘Tab, can't be recorded.
 
 ### Collect several screenshots
 
