@@ -1,47 +1,140 @@
-# Tapsill
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" alt="Tapsill icon">
+</p>
 
-A macOS menu-bar app that turns the trackpad into hardware controls while you hold a key (fn by default).
+<h1 align="center">Tapsill</h1>
 
-| While holding fn | Does |
-| --- | --- |
-| Slide the right edge | Volume |
-| Slide the left edge | Display brightness |
-| Slide the top edge | Keyboard backlight |
-| Tap a corner | Top left: mute mic. Top right: mute sound. Bottom left: play or pause. Bottom right: copy a screenshot of an area |
-| Tap with three fingers | Middle-click |
-| Rest a finger, tap beside it | Previous or next tab |
+<p align="center">
+  A small macOS menu bar app that turns the edges and corners of your trackpad into controls.<br>
+  Hold <b>fn</b>, slide an edge, and the volume changes. Let go, and it's a normal trackpad again.
+</p>
 
-The Tutorial tab in Settings shows each gesture as an animation and tells you when you've done it.
+<p align="center">
+  <img src="docs/images/volume.gif" width="420" alt="Holding fn and sliding a finger up the right edge raises the volume">
+</p>
 
-Dials, window gestures, external monitors (DDC/CI) and per-app profiles are in Settings.
+## Why hold a key?
 
-## Build
+Gestures respond only while the activation key is held, so scrolling, clicking and typing are never affected. The key is fn by default. You can choose Control, Option, Right Command or Control-Option instead, or turn the key off.
 
-Needs Xcode and macOS 14 or later.
+## Gestures
+
+### Slide an edge
+
+| Right edge: volume | Left edge: display brightness | Top edge: keyboard backlight |
+| :---: | :---: | :---: |
+| <img src="docs/images/volume.gif" width="270" alt="Sliding the right edge changes the volume"> | <img src="docs/images/brightness.gif" width="270" alt="Sliding the left edge changes the display brightness"> | <img src="docs/images/keyboard-light.gif" width="270" alt="Sliding the top edge changes the keyboard backlight"> |
+
+The bottom edge is free for you to assign. Edges can also zoom, or skip through media with the arrow keys. You feel small clicks as the level changes, and an indicator shows it on screen:
+
+<img src="docs/images/indicator.png" width="274" alt="On-screen indicator showing the volume at 62%">
+
+### Tap a corner
+
+| Top left: mute the microphone | Bottom right: copy a screenshot of an area |
+| :---: | :---: |
+| <img src="docs/images/mute-mic.gif" width="380" alt="Tapping the top-left corner mutes the microphone"> | <img src="docs/images/screenshot.gif" width="380" alt="Tapping the bottom-right corner starts an area screenshot"> |
+
+The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, open an app or run a shortcut.
+
+### Tap with more fingers
+
+| Three-finger tap: middle click | TipTap: previous or next tab |
+| :---: | :---: |
+| <img src="docs/images/middle-click.gif" width="380" alt="Tapping with three fingers middle-clicks"> | <img src="docs/images/next-tab.gif" width="380" alt="Resting one finger and tapping to its right goes to the next tab"> |
+
+For a TipTap, rest one or two fingers and tap to the left or right of them.
+
+### Optional: dials and windows
+
+These are off until you turn them on in Settings.
+
+| Twist: dial | Swipe on a title bar: arrange | Pinch on a title bar: close |
+| :---: | :---: | :---: |
+| <img src="docs/images/dial.gif" width="270" alt="Twisting two fingers changes the volume like a knob"> | <img src="docs/images/window-left.gif" width="270" alt="Swiping left on a title bar fills the left half of the screen"> | <img src="docs/images/window-close.gif" width="270" alt="Pinching on a title bar closes the window"> |
+
+Two fingers control volume and three control brightness. Swipe left or right to fill half the screen, up to fill it, and down to minimize.
+
+## The app
+
+### Trackpad map
+
+Click any zone of a trackpad drawn to scale and choose what it does, how sensitive it is and how it feels. Your fingers show up on the map as you touch.
+
+<img src="docs/images/settings-map.png" width="600" alt="Settings window with a map of the trackpad and options for the right edge">
+
+### Built-in tutorial
+
+Every gesture has an animated lesson based on your own settings. Try the gesture, and the lesson tells you when it worked.
+
+<img src="docs/images/settings-tutorial.png" width="600" alt="Tutorial tab with a list of lessons and an animated trackpad">
+
+### Gesture settings
+
+<img src="docs/images/settings-gestures.png" width="600" alt="Gesture settings with switches for middle click, TipTaps, dials and window gestures">
+
+### Menu bar
+
+Adjust levels, take a screenshot, or pause gestures for an hour. The icon changes while your microphone is muted.
+
+<img src="docs/images/menu.png" width="320" alt="Menu bar popover with sliders, a screenshot button and a pause button">
+
+### Also included
+
+- **App profiles:** give a zone a different job while a particular app is in front.
+- **Excluded apps:** switch Tapsill off in chosen apps.
+- **Accidental touch protection:** touches just after typing and large palm contacts are ignored.
+- **External monitors:** brightness control over DDC/CI, if the monitor supports it. With several monitors, it adjusts the first one found.
+- **Settings file:** import, export or edit your settings as JSON.
+
+## Install
+
+Tapsill is built from source. You need macOS 14 or later and Xcode.
 
 ```sh
-./build.sh install   # quit the app first if it's running
-open "/Applications/Tapsill.app"
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
+git clone https://github.com/shubh0614/Tapsill.git
+cd Tapsill
+./build.sh install
+open /Applications/Tapsill.app
 ```
 
-From Applications, the app opens at login by default. Turn that off in Settings, under General.
+Then, in Tapsill's settings under **General**:
 
-Builds are signed ad hoc, so macOS treats each rebuild as a new app: remove the old entry under Privacy & Security and allow it again. Set `SIGN_IDENTITY` to a signing certificate to avoid that.
+1. Allow **Accessibility**.
+2. Allow **Screen Recording** if you want the screenshot actions.
+3. If you use fn, set **Press 🌐 key to** to **Do Nothing** in Keyboard settings, so letting go of fn doesn't open anything.
 
-## Permissions
+Tapsill opens at login by default. You can turn that off in the same place.
 
-- **Accessibility**: holds the pointer still, sends clicks and shortcuts, moves windows.
-- **Screen Recording**: screenshot actions only.
+To update, quit Tapsill, then run `git pull` and `./build.sh install`. Builds are signed ad hoc, so macOS treats each one as a new app: remove the old Accessibility entry and allow it again. Set `SIGN_IDENTITY` to a signing certificate to avoid that.
 
-Input Monitoring isn't needed: the app asks macOS which modifiers are down and when the last key was pressed, and never receives keystrokes.
+## Privacy and permissions
 
-## Layout
+| Permission | Used for |
+| --- | --- |
+| Accessibility | Holding the pointer still during a gesture, sending clicks and shortcuts, arranging windows |
+| Screen Recording | Screenshot actions only |
 
-- `Sources/TrackpadCore`: gesture state machine and settings, with no system calls. Tested.
-- `Sources/Tapsill`: touch input, controllers and UI.
-- Settings: `~/Library/Application Support/Tapsill/config.json`
+Tapsill makes no network connections. It doesn't need Input Monitoring: it asks macOS which modifier keys are down and when a key was last pressed, and never receives what you type.
 
-Debug builds accept `--probe` (checks each hardware control) and `--snapshot <folder>` (renders the UI).
+## Battery
 
-The app uses private macOS frameworks (MultitouchSupport, DisplayServices, CoreBrightness, login), so it can't ship in the App Store and a macOS update could disable a feature.
+Measured on a MacBook with Apple silicon: no measurable CPU use over 15 idle seconds, and 16 MB of memory with Settings closed. When Tapsill is off, paused or in an excluded app, it stops reading the trackpad entirely.
+
+## Development
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+swift test
+swift build
+.build/debug/Tapsill --probe                 # check each hardware control
+.build/debug/Tapsill --snapshot /tmp/shots   # render every screen
+.build/debug/Tapsill --readme docs/images    # remake the pictures above
+```
+
+- `Sources/TrackpadCore`: the gesture state machine and settings, with no system calls. This is what the tests cover.
+- `Sources/Tapsill`: trackpad input, hardware controls and the interface.
+- `Scripts/make-icon.swift`: draws the app icon.
+- Your settings are saved in `~/Library/Application Support/Tapsill/config.json`.
+
+Tapsill uses private macOS frameworks (MultitouchSupport, DisplayServices, CoreBrightness and login). That means it can't be on the App Store, and a macOS update could stop a feature from working.

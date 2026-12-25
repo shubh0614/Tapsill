@@ -195,7 +195,7 @@ struct LessonDemo: View {
             Rectangle().fill(.primary.opacity(0.08))
             VStack(spacing: 0) {
                 Rectangle().fill(Color.accentColor).frame(height: min(9, frame.height))
-                Rectangle().fill(.background)
+                Rectangle().fill(.background).overlay(.primary.opacity(0.16))
             }
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .frame(width: frame.width, height: frame.height)

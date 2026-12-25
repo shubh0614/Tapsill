@@ -1,9 +1,12 @@
 #if DEBUG
 import Carbon.HIToolbox
+import ImageIO
 import SwiftUI
 import TrackpadCore
+import UniformTypeIdentifiers
 
-/// Development checks: `--probe` reads each control and writes the same value back; `--snapshot <folder>` renders the UI to PNGs.
+/// Development checks: `--probe` reads each control and writes the same value back; `--snapshot <folder>` renders the UI to PNGs;
+/// `--readme <folder>` makes the pictures used in README.md.
 @MainActor
 enum DebugTools {
     static func runIfRequested() -> Bool {
@@ -12,6 +15,8 @@ enum DebugTools {
             probe()
         } else if let index = arguments.firstIndex(of: "--snapshot"), arguments.count > index + 1 {
             snapshot(to: URL(fileURLWithPath: arguments[index + 1]))
+        } else if let index = arguments.firstIndex(of: "--readme"), arguments.count > index + 1 {
+            readme(to: URL(fileURLWithPath: arguments[index + 1]))
         } else { return false }
         exit(0)
     }
@@ -64,6 +69,76 @@ enum DebugTools {
         TouchEngine.shared.stop()
     }
 
+    /// Draws as if it were in use, so that controls keep their color.
+    private final class ActiveWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
+    }
+
+    private static func readme(to folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let state = AppState.shared
+        state.stage()
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+
+        var config = Config()
+        config.gestures.rotaryDials = true
+        config.gestures.windowSnapping = true
+        let lessons: [(String, Lesson)] = [
+            ("volume", .edge(.right)), ("brightness", .edge(.left)), ("keyboard-light", .edge(.top)),
+            ("mute-mic", .corner(.topLeft)), ("screenshot", .corner(.bottomRight)), ("middle-click", .middleClick),
+            ("next-tab", .tipTap(.right)), ("dial", .dial(2)), ("window-left", .window(.left)), ("window-close", .window(.pinchIn)),
+        ]
+        for (name, lesson) in lessons {
+            let frames = 60, url = folder.appending(path: "\(name).gif")
+            guard let gif = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, frames, nil) else { continue }
+            CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+            for frame in 0..<frames {
+                let view = LessonDemo(lesson: lesson, config: config, progress: Double(frame) / Double(frames))
+                    .frame(width: 340).padding(18).background(Color(white: 0.12)).environment(\.colorScheme, .dark)
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 1.5
+                if let image = renderer.cgImage {
+                    CGImageDestinationAddImage(gif, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.06]] as CFDictionary)
+                }
+            }
+            CGImageDestinationFinalize(gif)
+        }
+
+        let tabs = PreferencesWindow.makeTabs()
+        let window = ActiveWindow(contentViewController: tabs)
+        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.toolbarStyle = .preference
+        window.setContentSize(PreferencesWindow.size)
+        window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
+        window.orderFrontRegardless()
+        for (index, tab) in PreferencesWindow.Tab.allCases.enumerated() where [.map, .gestures, .tutorial].contains(tab) {
+            tabs.selectedTabViewItemIndex = index
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            if let frame = window.contentView?.superview { save(frame, folder.appending(path: "settings-\(tab).png")) }
+        }
+        window.orderOut(nil)
+
+        let panel = Color(nsColor: .windowBackgroundColor)
+        for (name, view) in [("menu", AnyView(MenuBarView().environment(state).background(panel, in: RoundedRectangle(cornerRadius: 12)))),
+                             ("indicator", AnyView(HUDRow(content: .init(symbol: "speaker.wave.2.fill", level: 0.62)).background(panel, in: Capsule())))] {
+            let host = NSHostingView(rootView: view)
+            let window = ActiveWindow(contentRect: .init(origin: .init(x: -5000, y: -5000), size: host.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.contentView = host
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            save(host, folder.appending(path: "\(name).png"))
+        }
+    }
+
+    private static func save(_ view: NSView, _ url: URL) {
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
     private static func snapshot(to folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let state = AppState.shared
@@ -105,9 +180,7 @@ enum DebugTools {
         window.contentView = host
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
-        host.cacheDisplay(in: host.bounds, to: bitmap)
-        try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+        save(host, url)
         window.orderOut(nil)
     }
 }

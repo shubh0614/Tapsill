@@ -39,20 +39,25 @@ final class PreferencesWindow: NSObject, NSWindowDelegate {
         if let tab, let index = Tab.allCases.firstIndex(of: tab) { shared.tabs?.selectedTabViewItemIndex = index }
     }
 
+    static func makeTabs() -> NSTabViewController {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        for tab in Tab.allCases {
+            let host = NSHostingController(rootView: tab.view.environment(AppState.shared)
+                .frame(width: size.width, height: size.height))
+            host.title = tab.rawValue
+            host.preferredContentSize = size   // the tab controller sizes the window from this
+            let item = NSTabViewItem(viewController: host)
+            item.label = tab.rawValue
+            item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
+            tabs.addTabViewItem(item)
+        }
+        return tabs
+    }
+
     private func open() {
         if window == nil {
-            let tabs = NSTabViewController()
-            tabs.tabStyle = .toolbar
-            for tab in Tab.allCases {
-                let host = NSHostingController(rootView: tab.view.environment(AppState.shared)
-                    .frame(width: Self.size.width, height: Self.size.height))
-                host.title = tab.rawValue
-                host.preferredContentSize = Self.size   // the tab controller sizes the window from this
-                let item = NSTabViewItem(viewController: host)
-                item.label = tab.rawValue
-                item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
-                tabs.addTabViewItem(item)
-            }
+            let tabs = Self.makeTabs()
             let window = NSWindow(contentViewController: tabs)
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.toolbarStyle = .preference

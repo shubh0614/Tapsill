@@ -76,7 +76,20 @@ final class AppState {
         if saveTask != nil { save() }
     }
 
+    #if DEBUG
+    /// Sample values for the README pictures, so they don't show this Mac's own state.
+    func stage() {
+        staged = true
+        (volume, brightness, keyboardLight, micMuted) = (0.62, 0.8, 0.35, false)
+        (hasAccessibility, hasScreenRecording, globeKeyIsQuiet, hasTrackpad) = (true, true, true, true)
+    }
+    @ObservationIgnored private var staged = false
+    #endif
+
     func refresh() {
+        #if DEBUG
+        if staged { return }
+        #endif
         volume = AudioController.volume()
         micMuted = AudioController.isMuted(.input) ?? false
         brightness = BrightnessController.target(allowDDC: config.externalDisplayDDC).flatMap(BrightnessController.brightness)
@@ -86,6 +99,9 @@ final class AppState {
     }
 
     func refreshPermissions() {
+        #if DEBUG
+        if staged { return }
+        #endif
         // Assign only on change so polling doesn't redraw the window.
         if hasAccessibility != Permissions.accessibility { hasAccessibility.toggle() }
         if hasScreenRecording != Permissions.screenRecording { hasScreenRecording.toggle() }
