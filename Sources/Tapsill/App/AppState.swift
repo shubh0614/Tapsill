@@ -352,6 +352,18 @@ final class AppState {
         case .mediaPrevious: InputSynthesisController.media(.previous)
         case .screenshotAreaToClipboard: worked = takeScreenshot(selectingArea: true)
         case .screenshotFullToClipboard: worked = takeScreenshot(selectingArea: false)
+        case .screenshotText:
+            var done = false
+            worked = ScreenshotController.shared.captureText {
+                self.showHUD("text.viewfinder", "Reading text…", stays: true)
+                // macOS prepares its text recognition the first time each version of the app uses it.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    if !done { self.showHUD("text.viewfinder", "Getting ready. The first time takes about a minute", stays: true) }
+                }
+            } finished: { text in
+                done = true
+                self.showHUD("text.viewfinder", text == nil ? "No text found" : "Text copied")
+            }
         case .lockScreen: worked = InputSynthesisController.lockScreen()
         case .previousTab: InputSynthesisController.switchTab(forward: false)
         case .nextTab: InputSynthesisController.switchTab(forward: true)

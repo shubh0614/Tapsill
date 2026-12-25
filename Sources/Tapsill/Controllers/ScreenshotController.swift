@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import Vision
 
 /// Takes screenshots for the clipboard. When collecting, each new one joins the earlier ones, so a single paste gives them all.
 @MainActor @Observable
@@ -26,28 +27,60 @@ final class ScreenshotController {
     private static let folder = URL.cachesDirectory.appending(path: "com.tapsill.app/Screenshots")
     private static let limit = 20   // the clipboard keeps every image in memory
 
-    /// Returns false if macOS couldn't start the capture. `added` gets the new total; it isn't called when the user presses Escape.
+    /// Copies one screenshot, or adds it to the collection. `added` gets the new total.
     func capture(selectingArea: Bool, collecting: Bool, added: @escaping (Int) -> Void) -> Bool {
+        guard collecting else { return run(selectingArea ? ["-i", "-c"] : ["-c"]) }
+        return capture(selectingArea: selectingArea) { file in
+            guard let shot = Shot(file) else { return }
+            self.add(shot)
+            added(self.collected.count)
+        }
+    }
+
+    /// Copies the words in an area. `reading` is called once the area is chosen; `finished` gets the text, or nil if none was found.
+    func captureText(reading: @escaping () -> Void, finished: @escaping (String?) -> Void) -> Bool {
+        capture(selectingArea: true) { file in
+            reading()
+            Task {
+                let text = await Self.text(in: file)
+                try? FileManager.default.removeItem(at: file)
+                if let text {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                }
+                finished(text)
+            }
+        }
+    }
+
+    /// Recognized on this Mac by Apple's Vision framework; the picture never leaves it.
+    nonisolated static func text(in file: URL) async -> String? {
+        await Task.detached(priority: .userInitiated) {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.automaticallyDetectsLanguage = true
+            try? VNImageRequestHandler(url: file).perform([request])
+            let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            return lines.isEmpty ? nil : lines.joined(separator: "\n")
+        }.value
+    }
+
+    /// `finished` isn't called when the user presses Escape.
+    private func capture(selectingArea: Bool, finished: @escaping (URL) -> Void) -> Bool {
+        let file = Self.folder.appending(path: "Screenshot \(UUID().uuidString).png")
+        guard (try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)) != nil else { return false }
+        return run(selectingArea ? ["-i", file.path] : [file.path]) {
+            if FileManager.default.fileExists(atPath: file.path) { finished(file) }
+        }
+    }
+
+    /// Returns false if macOS couldn't start the capture.
+    private func run(_ arguments: [String], finished: @escaping () -> Void = {}) -> Bool {
         if process?.isRunning == true { return true }   // the crosshair is already up
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = selectingArea ? ["-i"] : []
-        if collecting {
-            let file = Self.folder.appending(path: "Screenshot \(UUID().uuidString).png")
-            guard (try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)) != nil else { return false }
-            process.arguments! += [file.path]
-            process.terminationHandler = { _ in
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
-                        guard let shot = Shot(file) else { return }
-                        self.add(shot)
-                        added(self.collected.count)
-                    }
-                }
-            }
-        } else {
-            process.arguments! += ["-c"]
-        }
+        process.arguments = arguments
+        process.terminationHandler = { _ in DispatchQueue.main.async { MainActor.assumeIsolated(finished) } }
         self.process = process
         return (try? process.run()) != nil
     }

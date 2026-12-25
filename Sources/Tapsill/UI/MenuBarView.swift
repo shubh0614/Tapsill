@@ -43,6 +43,12 @@ struct MenuBarView: View {
                 Label(state.config.collectScreenshots ? "Add Screenshot of an Area" : "Copy Screenshot of an Area", systemImage: "camera.viewfinder")
                     .frame(maxWidth: .infinity)
             }
+            Button {
+                NSApp.keyWindow?.close()
+                state.perform(.screenshotText)
+            } label: {
+                Label("Copy Text from an Area", systemImage: "text.viewfinder").frame(maxWidth: .infinity)
+            }
             Toggle(isOn: Binding(get: { state.config.collectScreenshots }, set: {
                 state.config.collectScreenshots = $0
                 if !$0 { screenshots.clear() }

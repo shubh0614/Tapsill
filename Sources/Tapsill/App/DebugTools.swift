@@ -37,6 +37,20 @@ enum DebugTools {
         print("clipboard items", board.pasteboardItems?.count ?? 0, "images", board.readObjects(forClasses: [NSImage.self])?.count ?? 0,
               "files", board.readObjects(forClasses: [NSURL.self])?.count ?? 0)
         board.releaseGlobally()
+        // Text recognition on a drawn sample.
+        let sample = FileManager.default.temporaryDirectory.appending(path: "tapsill-text.png")
+        let drawn = NSImage(size: NSSize(width: 520, height: 120), flipped: false) { rect in
+            NSColor.white.setFill(); rect.fill()
+            ("Meeting moved to 4:30 PM\nInvoice total: $1,284.50" as NSString)
+                .draw(at: NSPoint(x: 20, y: 20), withAttributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.black])
+            return true
+        }
+        try? NSBitmapImageRep(data: drawn.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: sample)
+        var recognized: String??
+        Task.detached { let text = await ScreenshotController.text(in: sample); await MainActor.run { recognized = text } }
+        let deadline = Date().addingTimeInterval(90)   // the first run prepares the recognizer
+        while recognized == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        print("text", (recognized ?? nil)?.debugDescription ?? "none")
         // Interrupt the HUD at several points of its fade; it must be fully visible again each time.
         for interrupt in [0.82, 0.9, 0.98, 1.0, 1.02] {
             FloatingHUD.shared.show(symbol: "sun.max.fill", text: nil, level: 0.4, at: .bottom)

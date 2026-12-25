@@ -169,6 +169,7 @@ final class ConfigTests: XCTestCase {
     func testRoundTrip() throws {
         var config = Config()
         config.corners[.topLeft] = .openApp("com.apple.Safari")
+        config.corners[.topRight] = .screenshotText
         config.appProfiles["a.b"] = AppProfile()
         config.appProfiles["a.b"]!.tipTaps = [.left: .mediaPrevious]
         XCTAssertEqual(try Config(json: config.json()), config)

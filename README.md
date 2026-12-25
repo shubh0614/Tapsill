@@ -45,7 +45,7 @@ An indicator also shows the level on screen:
 | :---: | :---: |
 | <img src="docs/images/mute-mic.gif" width="380" alt="Tapping the top-left corner mutes the microphone"> | <img src="docs/images/screenshot.gif" width="380" alt="Tapping the bottom-right corner starts an area screenshot"> |
 
-The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, open an app or run a shortcut.
+The top-right corner mutes sound, and the bottom-left corner plays or pauses media. Any corner can instead change track, switch tabs, lock the screen, copy the whole screen, copy text from an area, open an app or run a shortcut.
 
 ### Hold a corner to talk
 
@@ -80,6 +80,10 @@ Turn on **Collect several screenshots** in the menu, and each new screenshot joi
 <img src="docs/images/menu-collect.png" width="320" alt="Menu with three collected screenshots and buttons to copy them all or clear them">
 
 Up to 20 are kept. They're deleted when you clear them, turn this off or quit Tapsill.
+
+### Copy text from the screen
+
+Choose **Copy Text from an Area** in the menu, or assign it to a corner, then drag over anything on screen: a video, a picture or a window that won't let you select. The words go to your clipboard. Apple's text recognition does this on your Mac, so the picture is never uploaded, and it's deleted right after. The first time you use it after installing or updating, macOS needs about a minute to get ready. After that it's almost instant.
 
 ## The app
 
@@ -127,7 +131,7 @@ open /Applications/Tapsill.app
 Then, in Tapsill's settings under **General**:
 
 1. Allow **Accessibility**.
-2. Allow **Screen Recording** if you want the screenshot actions.
+2. Allow **Screen Recording** if you want screenshots or text from the screen.
 3. If you use fn, set **Press 🌐 key to** to **Do Nothing** in Keyboard settings, so letting go of fn doesn't open anything.
 
 Tapsill opens at login by default. You can turn that off in the same place.
@@ -139,7 +143,7 @@ To update, quit Tapsill, then run `git pull` and `./build.sh install`. Builds ar
 | Permission | Used for |
 | --- | --- |
 | Accessibility | Holding the pointer still during a gesture, sending clicks and shortcuts, arranging windows |
-| Screen Recording | Screenshot actions only |
+| Screen Recording | Screenshots and copying text from the screen |
 
 Tapsill makes no network connections. It doesn't need Input Monitoring: it asks macOS which modifier keys are down and when a key was last pressed, and never receives what you type.
 

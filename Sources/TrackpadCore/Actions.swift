@@ -21,7 +21,7 @@ public enum ContinuousAction: String, Codable, CaseIterable, Sendable {
 /// One-shot actions. Stored as a plain string; two of them carry a value, e.g. "openApp:com.apple.Safari".
 public enum QuickAction: Codable, Hashable, Sendable {
     case none, toggleMicMute, toggleAudioMute, mediaPlayPause, mediaNext, mediaPrevious
-    case screenshotAreaToClipboard, screenshotFullToClipboard, lockScreen, previousTab, nextTab
+    case screenshotAreaToClipboard, screenshotFullToClipboard, screenshotText, lockScreen, previousTab, nextTab
     case openApp(String), runShortcut(String)
 
     static let simple: [String: QuickAction] = [
@@ -29,7 +29,7 @@ public enum QuickAction: Codable, Hashable, Sendable {
         "mediaPlayPause": .mediaPlayPause, "mediaNext": .mediaNext, "mediaPrevious": .mediaPrevious,
         "screenshotAreaToClipboard": .screenshotAreaToClipboard,
         "screenshotFullToClipboard": .screenshotFullToClipboard,
-        "lockScreen": .lockScreen, "previousTab": .previousTab, "nextTab": .nextTab,
+        "screenshotText": .screenshotText, "lockScreen": .lockScreen, "previousTab": .previousTab, "nextTab": .nextTab,
     ]
 
     public init(from decoder: Decoder) throws {

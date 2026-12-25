@@ -67,7 +67,7 @@ extension ContinuousAction {
 extension QuickAction {
     static let choices: [QuickAction] = [
         .none, .toggleMicMute, .toggleAudioMute, .mediaPlayPause, .mediaPrevious, .mediaNext,
-        .previousTab, .nextTab, .screenshotAreaToClipboard, .screenshotFullToClipboard, .lockScreen,
+        .previousTab, .nextTab, .screenshotAreaToClipboard, .screenshotFullToClipboard, .screenshotText, .lockScreen,
     ]
 
     var title: String {
@@ -80,6 +80,7 @@ extension QuickAction {
         case .mediaPrevious: "Previous track"
         case .screenshotAreaToClipboard: "Copy a screenshot of an area"
         case .screenshotFullToClipboard: "Copy a screenshot of the screen"
+        case .screenshotText: "Copy text from an area"
         case .lockScreen: "Lock screen"
         case .previousTab: "Previous tab"
         case .nextTab: "Next tab"
@@ -97,6 +98,7 @@ extension QuickAction {
         case .mediaPrevious: "backward.end.fill"
         case .screenshotAreaToClipboard: "rectangle.dashed"
         case .screenshotFullToClipboard: "camera.fill"
+        case .screenshotText: "text.viewfinder"
         case .lockScreen: "lock.fill"
         case .previousTab: "arrow.left.square"
         case .nextTab: "arrow.right.square"

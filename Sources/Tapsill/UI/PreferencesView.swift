@@ -350,7 +350,7 @@ struct GeneralTab: View {
             Section("Setup") {
                 check("Accessibility", "Holds the pointer still and sends clicks, shortcuts and window changes.",
                       done: state.hasAccessibility, "Allow…", Permissions.requestAccessibility)
-                check("Screen Recording", "Only for the screenshot actions.",
+                check("Screen Recording", "For screenshots and copying text from the screen.",
                       done: state.hasScreenRecording, "Allow…", Permissions.requestScreenRecording)
                 if state.config.activationModifier == .fn {
                     check("Quiet 🌐 key", "In Keyboard settings, set “Press 🌐 key to” to Do Nothing, so letting go of fn doesn’t open anything.",
