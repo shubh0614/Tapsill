@@ -3,19 +3,21 @@ import TrackpadCore
 
 /// Acts on the window whose title bar is under the pointer.
 enum WindowController {
-    static func perform(_ gesture: WindowGesture) {
-        guard let pointer = CGEvent(source: nil)?.location, let window = window(titleBarAt: pointer) else { return }
+    /// Returns false when the pointer isn't over a title bar.
+    static func perform(_ gesture: WindowGesture) -> Bool {
+        guard let pointer = CGEvent(source: nil)?.location, let window = window(titleBarAt: pointer) else { return false }
         switch gesture {
         case .down:
             AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
         case .pinchIn:
             close(window)
         case .left, .right, .up:
-            guard var frame = usableFrame(at: pointer) else { return }
+            guard var frame = usableFrame(at: pointer) else { return false }
             if gesture != .up { frame.size.width /= 2 }
             if gesture == .right { frame.origin.x += frame.width }
             set(window, frame)
         }
+        return true
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {

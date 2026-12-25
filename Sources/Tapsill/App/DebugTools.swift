@@ -78,6 +78,15 @@ enum DebugTools {
         }
         render(Image(nsImage: MenuBarIcon.image).resizable().frame(width: 144, height: 144), folder.appending(path: "menubar-large.png"))
         render(Image(nsImage: MenuBarIcon.image).padding(6), folder.appending(path: "menubar.png"))
+        for (name, lesson, progress) in [("edge", Lesson.edge(.right), 0.5), ("edge-top", .edge(.top), 0.5), ("corner", .corner(.bottomRight), 0.45),
+                                         ("middle", .middleClick, 0.45), ("tiptap", .tipTap(.right), 0.48), ("dial", .dial(2), 0.6),
+                                         ("dial3", .dial(3), 0.6), ("window", .window(.left), 0.8), ("pinch", .window(.pinchIn), 0.6), ("key", .key, 0.75)] {
+            render(LessonDemo(lesson: lesson, config: state.config, progress: progress).frame(width: 360).padding(12), folder.appending(path: "lesson-\(name).png"))
+        }
+        for (name, lesson) in [("edge", Lesson.edge(.right)), ("off", .window(.left)), ("none", .edge(.bottom)), ("access", .middleClick)] {
+            render(TutorialTab(selection: lesson).environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
+                .background(.background), folder.appending(path: "tutorial-\(name).png"))
+        }
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for tab in PreferencesWindow.Tab.allCases {

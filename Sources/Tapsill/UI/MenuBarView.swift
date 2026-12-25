@@ -50,6 +50,7 @@ struct MenuBarView: View {
                     Button("Pause for 1 Hour", action: state.pauseForAnHour).disabled(!state.config.enabled)
                 }
                 Spacer()
+                HelpLink { open(.tutorial) }.help("Show the tutorial").accessibilityLabel("Tutorial")
                 Button("Settings…") { open() }.keyboardShortcut(",")
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }

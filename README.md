@@ -11,6 +11,8 @@ A macOS menu-bar app that turns the trackpad into hardware controls while you ho
 | Tap with three fingers | Middle-click |
 | Rest a finger, tap beside it | Previous or next tab |
 
+The Tutorial tab in Settings shows each gesture as an animation and tells you when you've done it.
+
 Dials, window gestures, external monitors (DDC/CI) and per-app profiles are in Settings.
 
 ## Build

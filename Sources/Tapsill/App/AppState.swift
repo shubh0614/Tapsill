@@ -24,6 +24,8 @@ final class AppState {
     private(set) var keyboardLight: Float?
     private(set) var micMuted = false
     private(set) var hasTrackpad = true
+    /// The latest gesture that did something, for the tutorial's “try it” check.
+    private(set) var lastGesture: (lesson: Lesson, time: Date)?
 
     private(set) var hasAccessibility = false
     private(set) var hasScreenRecording = false
@@ -192,6 +194,8 @@ final class AppState {
     // MARK: Gestures
 
     private func handle(_ event: GestureEvent) {
+        var worked = true
+        defer { if worked, let lesson = Lesson(event) { lastGesture = (lesson, Date()) } }
         switch event {
         case .slideBegan(let edge): beginSlider(resolved.edge(edge))
         case .dialBegan(let fingers): beginSlider(fingers == 2 ? resolved.dials.twoFinger : resolved.dials.threeFinger)
@@ -200,7 +204,7 @@ final class AppState {
         case .tipTap(let side): perform(resolved.tipTap(side))
         case .middleClick:
             InputSynthesisController.middleClick()
-        case .window(let gesture): WindowController.perform(gesture)
+        case .window(let gesture): worked = WindowController.perform(gesture)
         }
     }
 

@@ -9,6 +9,17 @@ struct HUDContent: Equatable {
 
 struct HUDView: View {
     var content: HUDContent
+
+    var body: some View {
+        HUDRow(content: content)
+            .background(HUDMaterial().clipShape(Capsule()))
+            .fixedSize()
+    }
+}
+
+/// The indicator without its floating material, so the tutorial can show it inside a window.
+struct HUDRow: View {
+    var content: HUDContent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -36,8 +47,6 @@ struct HUDView: View {
         .font(.system(size: 13, weight: .medium))
         .padding(.horizontal, 16)
         .frame(height: 44)
-        .background(HUDMaterial().clipShape(Capsule()))
-        .fixedSize()
     }
 }
 

@@ -39,13 +39,13 @@ struct TrackpadMapView: View {
                 }
                 ForEach(Edge.allCases, id: \.self) { edge in
                     let action = config.edge(edge).action
-                    zone(.edge(edge), edge.title, action.title, in: frame(edge, size, rim, corner)) {
+                    zone(.edge(edge), edge.title, action.title, in: Self.frame(edge, size, rim, corner)) {
                         Image(systemName: action.symbol).foregroundStyle(action == .none ? .tertiary : .primary)
                     }
                 }
                 ForEach(Corner.allCases, id: \.self) { item in
                     let action = config.corner(item)
-                    zone(.corner(item), item.title, action.title, in: frame(item, size, corner)) {
+                    zone(.corner(item), item.title, action.title, in: Self.frame(item, size, corner)) {
                         Image(systemName: action.symbol).foregroundStyle(action == .none ? .tertiary : .primary)
                     }
                 }
@@ -77,7 +77,7 @@ struct TrackpadMapView: View {
         .offset(x: frame.minX, y: frame.minY)
     }
 
-    private func frame(_ edge: Edge, _ size: CGSize, _ rim: CGFloat, _ corner: CGFloat) -> CGRect {
+    static func frame(_ edge: Edge, _ size: CGSize, _ rim: CGFloat, _ corner: CGFloat) -> CGRect {
         let gap: CGFloat = 4
         let long = CGSize(width: size.width - 2 * corner - 2 * gap, height: size.height - 2 * corner - 2 * gap)
         return switch edge {
@@ -88,7 +88,7 @@ struct TrackpadMapView: View {
         }
     }
 
-    private func frame(_ item: Corner, _ size: CGSize, _ corner: CGFloat) -> CGRect {
+    static func frame(_ item: Corner, _ size: CGSize, _ corner: CGFloat) -> CGRect {
         let gap: CGFloat = 4, side = corner - gap
         let right = item == .topRight || item == .bottomRight, bottom = item == .bottomLeft || item == .bottomRight
         return CGRect(x: right ? size.width - corner : gap, y: bottom ? size.height - corner : gap, width: side, height: side)
