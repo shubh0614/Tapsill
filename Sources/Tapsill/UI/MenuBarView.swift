@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @Environment(AppState.self) private var state
+    private let screenshots = ScreenshotController.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -39,8 +40,19 @@ struct MenuBarView: View {
                 NSApp.keyWindow?.close()
                 state.perform(.screenshotAreaToClipboard)
             } label: {
-                Label("Copy Screenshot of an Area", systemImage: "camera.viewfinder").frame(maxWidth: .infinity)
+                Label(state.config.collectScreenshots ? "Add Screenshot of an Area" : "Copy Screenshot of an Area", systemImage: "camera.viewfinder")
+                    .frame(maxWidth: .infinity)
             }
+            Toggle(isOn: Binding(get: { state.config.collectScreenshots }, set: {
+                state.config.collectScreenshots = $0
+                if !$0 { screenshots.clear() }
+            })) {
+                Text("Collect several screenshots").frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help("Each new screenshot joins the ones before it, so one paste gives you all of them.")
+            if !screenshots.collected.isEmpty { collection }
 
             Divider()
             HStack {
@@ -58,6 +70,35 @@ struct MenuBarView: View {
         .padding(16)
         .frame(width: 320)
         .onAppear(perform: state.refresh)
+    }
+
+    private var collection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(Array(screenshots.collected.enumerated()), id: \.element.id) { index, shot in
+                        Button { ScreenshotController.write([shot.id]) } label: {
+                            Image(nsImage: shot.thumbnail)
+                                .resizable().scaledToFill()
+                                .frame(width: 66, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Copy only this one")
+                        .accessibilityLabel("Copy only screenshot \(index + 1)")
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            HStack {
+                Text("Click one to copy only that.").font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Button("Copy All") { screenshots.copyAll() }
+                Button("Clear", action: screenshots.clear)
+            }
+            .controlSize(.small)
+        }
     }
 
     private func notice(_ text: String, _ symbol: String) -> some View {

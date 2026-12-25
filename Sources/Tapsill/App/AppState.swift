@@ -11,6 +11,9 @@ final class AppState {
         didSet {
             guard config != oldValue else { return }
             applyToEngine()
+            #if DEBUG
+            if staged { return }   // never save sample settings
+            #endif
             saveSoon()
         }
     }
@@ -66,6 +69,7 @@ final class AppState {
         }
         applyToEngine()
         TouchEngine.shared.start()
+        ScreenshotController.shared.clear()   // left over if the app was force quit
         if !TouchEngine.shared.isAvailable {
             problem = "This version of macOS doesn’t provide the trackpad data this app needs, so gestures are off."
         }
@@ -73,6 +77,7 @@ final class AppState {
 
     func stop() {
         TouchEngine.shared.stop()
+        ScreenshotController.shared.clear()
         if saveTask != nil { save() }
     }
 
@@ -302,8 +307,8 @@ final class AppState {
             showHUD("playpause.fill", "Play or pause")
         case .mediaNext: InputSynthesisController.media(.next)
         case .mediaPrevious: InputSynthesisController.media(.previous)
-        case .screenshotAreaToClipboard: worked = InputSynthesisController.copyScreenshot(selectingArea: true)
-        case .screenshotFullToClipboard: worked = InputSynthesisController.copyScreenshot(selectingArea: false)
+        case .screenshotAreaToClipboard: worked = takeScreenshot(selectingArea: true)
+        case .screenshotFullToClipboard: worked = takeScreenshot(selectingArea: false)
         case .lockScreen: worked = InputSynthesisController.lockScreen()
         case .previousTab: InputSynthesisController.switchTab(forward: false)
         case .nextTab: InputSynthesisController.switchTab(forward: true)
@@ -316,6 +321,12 @@ final class AppState {
         }
         if !worked { showHUD("exclamationmark.triangle.fill", "\(action.title) didn’t work") }
         if config.hapticsEnabled { HapticController.tap() }
+    }
+
+    private func takeScreenshot(selectingArea: Bool) -> Bool {
+        ScreenshotController.shared.capture(selectingArea: selectingArea, collecting: config.collectScreenshots) { count in
+            self.showHUD("photo.on.rectangle", count == 1 ? "1 screenshot in the clipboard" : "\(count) screenshots in the clipboard")
+        }
     }
 
     private func showHUD(_ symbol: String, _ text: String? = nil, level: Float? = nil) {

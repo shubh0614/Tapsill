@@ -55,6 +55,14 @@ These are off until you turn them on in Settings.
 
 Two fingers control volume and three control brightness. Swipe left or right to fill half the screen, up to fill it, and down to minimize.
 
+### Collect several screenshots
+
+Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, click a thumbnail to copy just that one.
+
+<img src="docs/images/menu-collect.png" width="320" alt="Menu with three collected screenshots and buttons to copy them all or clear them">
+
+Up to 20 are kept. They're deleted when you clear them, turn this off or quit Tapsill.
+
 ## The app
 
 ### Trackpad map

@@ -58,6 +58,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var hudEnabled = true
     public var hudPosition = HUDPosition.bottom
     public var externalDisplayDDC = false
+    public var collectScreenshots = false
     public var edges: [Edge: SliderBinding] = [
         .left: .init(.displayBrightness), .right: .init(.systemVolume),
         .top: .init(.keyboardBacklight), .bottom: .init(.none),

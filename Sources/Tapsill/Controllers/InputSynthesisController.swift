@@ -51,18 +51,6 @@ enum InputSynthesisController {
         return (try? process.run()) != nil
     }
 
-    private static var screenshot: Process?
-
-    /// Copies a screenshot to the clipboard. A second tap while the crosshair is up does nothing.
-    static func copyScreenshot(selectingArea: Bool) -> Bool {
-        if screenshot?.isRunning == true { return true }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = selectingArea ? ["-i", "-c"] : ["-c"]
-        screenshot = process
-        return (try? process.run()) != nil
-    }
-
     static func lockScreen() -> Bool {
         guard let lock = privateSymbol("login", "SACLockScreenImmediate", as: (@convention(c) () -> Int32).self) else { return false }
         _ = lock()

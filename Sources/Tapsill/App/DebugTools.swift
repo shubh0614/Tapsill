@@ -30,6 +30,13 @@ enum DebugTools {
             guard let source else { print(name, "not found"); continue }
             print(name, ["w", "[", "]", "=", "+", "-"].map { "\($0):\(KeyboardLayout.keyCode(for: $0, in: source).map(String.init) ?? "none")" }.joined(separator: " "))
         }
+        // Several images on a private clipboard, read back the way other apps do.
+        let board = NSPasteboard(name: .init("com.tapsill.check"))
+        let samples = sampleImages()
+        ScreenshotController.write(samples, to: board)
+        print("clipboard items", board.pasteboardItems?.count ?? 0, "images", board.readObjects(forClasses: [NSImage.self])?.count ?? 0,
+              "files", board.readObjects(forClasses: [NSURL.self])?.count ?? 0)
+        board.releaseGlobally()
         // Interrupt the HUD at several points of its fade; it must be fully visible again each time.
         for interrupt in [0.82, 0.9, 0.98, 1.0, 1.02] {
             FloatingHUD.shared.show(symbol: "sun.max.fill", text: nil, level: 0.4, at: .bottom)
@@ -67,6 +74,21 @@ enum DebugTools {
         TouchEngine.shared.update { $0.reportTouches = false; $0.active = false }
         print("feed closed when not needed", TouchEngine.shared.surface == nil)
         TouchEngine.shared.stop()
+    }
+
+    private static func sampleImages() -> [URL] {
+        [NSColor.systemOrange, .systemTeal, .systemIndigo].enumerated().map { index, color in
+            let image = NSImage(size: NSSize(width: 330, height: 220), flipped: false) { rect in
+                NSColor.white.setFill(); rect.fill()
+                color.setFill(); NSRect(x: 0, y: 170, width: 330, height: 50).fill()
+                NSColor.lightGray.setFill()
+                for line in 0..<3 { NSRect(x: 24, y: 130 - line * 36, width: 280 - line * 60, height: 14).fill() }
+                return true
+            }
+            let url = FileManager.default.temporaryDirectory.appending(path: "tapsill-sample-\(index).png")
+            try? NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: url)
+            return url
+        }
     }
 
     /// Draws as if it were in use, so that controls keep their color.
@@ -121,7 +143,10 @@ enum DebugTools {
 
         let panel = Color(nsColor: .windowBackgroundColor)
         for (name, view) in [("menu", AnyView(MenuBarView().environment(state).background(panel, in: RoundedRectangle(cornerRadius: 12)))),
+                             ("menu-collect", AnyView(MenuBarView().environment(state).background(panel, in: RoundedRectangle(cornerRadius: 12)))),
                              ("indicator", AnyView(HUDRow(content: .init(symbol: "speaker.wave.2.fill", level: 0.62)).background(panel, in: Capsule())))] {
+            state.config.collectScreenshots = name == "menu-collect"
+            ScreenshotController.shared.stage(name == "menu-collect" ? sampleImages() : [])
             let host = NSHostingView(rootView: view)
             let window = ActiveWindow(contentRect: .init(origin: .init(x: -5000, y: -5000), size: host.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
             window.isOpaque = false
