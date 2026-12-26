@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class PreferencesWindow: NSObject, NSWindowDelegate {
     enum Tab: String, CaseIterable {
-        case map = "Trackpad", gestures = "Gestures", feel = "Safety & Feel", apps = "Apps", general = "General", tutorial = "Tutorial"
+        case map = "Trackpad", gestures = "Gestures", feel = "Safety & Feel", apps = "Apps", screenshots = "Screenshots", general = "General", tutorial = "Tutorial"
 
         var symbol: String {
             switch self {
@@ -13,6 +13,7 @@ final class PreferencesWindow: NSObject, NSWindowDelegate {
             case .gestures: "hand.tap"
             case .feel: "slider.horizontal.3"
             case .apps: "square.grid.2x2"
+            case .screenshots: "photo.on.rectangle"
             case .general: "gearshape"
             case .tutorial: "graduationcap"
             }
@@ -24,6 +25,7 @@ final class PreferencesWindow: NSObject, NSWindowDelegate {
             case .gestures: GesturesTab()
             case .feel: FeelTab()
             case .apps: AppsTab()
+            case .screenshots: ScreenshotsTab()
             case .general: GeneralTab()
             case .tutorial: TutorialTab()
             }

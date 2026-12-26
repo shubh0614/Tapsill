@@ -2,7 +2,8 @@ import AppKit
 import Observation
 import Vision
 
-/// Takes screenshots for the clipboard. When collecting, each new one joins the earlier ones, so a single paste gives them all.
+/// Takes screenshots for the clipboard and keeps the latest ones, so they can be copied again until Tapsill quits.
+/// When collecting, each new one joins the earlier ones, so a single paste gives them all.
 @MainActor @Observable
 final class ScreenshotController {
     static let shared = ScreenshotController()
@@ -10,22 +11,31 @@ final class ScreenshotController {
     struct Shot: Identifiable {
         let id: URL
         let thumbnail: NSImage
+        let taken = Date()
 
         init?(_ file: URL) {
-            let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 160] as CFDictionary
-            guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+            guard let image = Self.image(file, maxPixels: 160) else { return nil }
             id = file
             thumbnail = NSImage(cgImage: image, size: .zero)
+        }
+
+        static func image(_ file: URL, maxPixels: Int) -> CGImage? {
+            let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: maxPixels] as CFDictionary
+            return CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options) }
         }
     }
 
     /// Oldest first.
-    private(set) var collected: [Shot] = []
+    private(set) var shots: [Shot] = []
+    /// How many of the latest shots are pasted together.
+    @ObservationIgnored private(set) var setCount = 0
+    @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private var process: Process?
 
     private static let folder = URL.cachesDirectory.appending(path: "com.tapsill.app/Screenshots")
-    private static let limit = 20   // the clipboard keeps every image in memory
+    static let limit = 20   // the clipboard keeps every image in memory
+
+    init(pasteboard: NSPasteboard = .general) { self.pasteboard = pasteboard }
 
     enum Outcome { case copied, replacedLast, collected(Int) }
     /// Clipboard versions written here, to tell whether something else has been copied since.
@@ -34,19 +44,11 @@ final class ScreenshotController {
 
     /// Copies one screenshot, or adds it to the collection. `finished` isn't called when the user presses Escape.
     func capture(selectingArea: Bool, collecting: Bool, finished: @escaping (Outcome) -> Void) -> Bool {
-        guard collecting else {
-            let before = NSPasteboard.general.changeCount
-            return run(selectingArea ? ["-i", "-c"] : ["-c"]) {
-                let after = NSPasteboard.general.changeCount
-                guard after != before else { return }
-                finished(before == self.lastSingle ? .replacedLast : .copied)
-                self.lastSingle = after
-            }
-        }
-        return capture(selectingArea: selectingArea) { file in
+        capture(selectingArea: selectingArea) { file in
             guard let shot = Shot(file) else { return }
-            self.add(shot)
-            finished(.collected(self.collected.count))
+            let replacing = self.pasteboard.changeCount == self.lastSingle
+            self.add(shot, collecting: collecting)
+            finished(collecting ? .collected(self.setCount) : replacing ? .replacedLast : .copied)
         }
     }
 
@@ -99,9 +101,18 @@ final class ScreenshotController {
     private func capture(selectingArea: Bool, finished: @escaping (URL) -> Void) -> Bool {
         let file = Self.folder.appending(path: "Screenshot \(UUID().uuidString).png")
         guard (try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)) != nil else { return false }
-        return run(selectingArea ? ["-i", file.path] : [file.path]) {
+        return run((selectingArea ? ["-i"] : Self.pointerDisplay()) + [file.path]) {
             if FileManager.default.fileExists(atPath: file.path) { finished(file) }
         }
+    }
+
+    /// Limits a capture to the display with the pointer. With a single file, macOS would always take the main one.
+    static func pointerDisplay() -> [String] {
+        var display = CGDirectDisplayID(), count: UInt32 = 0
+        guard let pointer = CGEvent(source: nil)?.location,
+              CGGetDisplaysWithPoint(pointer, 1, &display, &count) == .success, count > 0 else { return [] }
+        let area = CGDisplayBounds(display)
+        return ["-R\(Int(area.minX)),\(Int(area.minY)),\(Int(area.width)),\(Int(area.height))"]
     }
 
     /// Returns false if macOS couldn't start the capture.
@@ -115,23 +126,44 @@ final class ScreenshotController {
         return (try? process.run()) != nil
     }
 
-    private func add(_ shot: Shot) {
-        collected.append(shot)
+    func add(_ shot: Shot, collecting: Bool) {
+        shots.append(shot)
+        while shots.count > Self.limit { try? FileManager.default.removeItem(at: shots.removeFirst().id) }
+        guard collecting else {
+            setCount = 0
+            // Only the picture: with a file too, some apps would paste its path.
+            guard let data = try? Data(contentsOf: shot.id) else { return }
+            pasteboard.clearContents()
+            pasteboard.setData(data, forType: .png)
+            lastSingle = pasteboard.changeCount
+            return
+        }
+        setCount += 1
         // Usually the rest of the set is still in the clipboard, so only the new one has to be sent.
-        if collected.count <= Self.limit, collected.count > 1, NSPasteboard.general.changeCount == lastSet,
-           let item = Self.item(shot.id), NSPasteboard.general.writeObjects([item]) { return }
-        while collected.count > Self.limit { try? FileManager.default.removeItem(at: collected.removeFirst().id) }
-        copyAll()
+        if setCount <= Self.limit, setCount > 1, pasteboard.changeCount == lastSet,
+           let item = Self.item(shot.id), pasteboard.writeObjects([item]) { return }
+        setCount = min(setCount, Self.limit)
+        copySet()
     }
 
+    /// Everything kept becomes the set, so when collecting, the next one joins it.
     func copyAll() {
-        Self.write(collected.map(\.id))
-        lastSet = NSPasteboard.general.changeCount
+        setCount = shots.count
+        copySet()
     }
 
-    /// Forgets the collection and deletes its files. The clipboard itself is left alone.
+    private func copySet() {
+        Self.write(shots.suffix(setCount).map(\.id), to: pasteboard)
+        lastSet = pasteboard.changeCount
+    }
+
+    /// The next collected screenshot starts a new set.
+    func endSet() { setCount = 0 }
+
+    /// Forgets the screenshots and deletes their files. The clipboard itself is left alone.
     func clear() {
-        collected = []
+        shots = []
+        setCount = 0
         try? FileManager.default.removeItem(at: Self.folder)
     }
 
@@ -152,6 +184,6 @@ final class ScreenshotController {
     }
 
     #if DEBUG
-    func stage(_ files: [URL]) { collected = files.compactMap(Shot.init) }
+    func stage(_ files: [URL]) { shots = files.compactMap(Shot.init) }
     #endif
 }

@@ -10,7 +10,7 @@ Assumption (from the design document): MacBook owners who work eyes-on-content a
 
 ## Surfaces
 - Menu-bar popover: status, pause, three sliders.
-- Settings window: a to-scale trackpad map is the main surface; other tabs are standard grouped forms.
+- Settings window: a to-scale trackpad map is the main surface; other tabs are standard grouped forms, plus a grid of recent screenshots to copy again.
 - HUD: glanceable, never takes focus, fades after 0.8 s.
 
 ## Principles

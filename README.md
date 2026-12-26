@@ -99,13 +99,19 @@ With app profiles, the same corner can press a different shortcut in each app.
 
 ### Collect several screenshots
 
-Normally each screenshot replaces the last one. Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, click a thumbnail to copy just that one.
+Normally each screenshot replaces the last one in the clipboard. Turn on **Collect several screenshots** in the menu, and each new screenshot joins the ones before it. Paste once to get them all. Some apps accept only one image at a time; for those, copy them one by one as described below.
 
 <img src="docs/images/collect.gif" width="380" alt="Three screenshots join the clipboard one after another">
 
 <img src="docs/images/menu-collect.png" width="320" alt="Menu with three collected screenshots and buttons to copy them all or clear them">
 
-Up to 20 are kept. They're deleted when you clear them, turn this off or quit Tapsill.
+### Copy a screenshot again
+
+Tapsill keeps your last 20 screenshots, whether or not you collect them. Click one in the menu to copy just that one. **Show Larger…** opens them in a window that stays open while you paste them elsewhere one at a time.
+
+<img src="docs/images/settings-screenshots.png" width="600" alt="Screenshots tab with a grid of recent screenshots">
+
+They're deleted when you clear them or quit Tapsill.
 
 ### Copy text from the screen
 

@@ -420,7 +420,7 @@ final class AppState {
         ScreenshotController.shared.capture(selectingArea: selectingArea, collecting: config.collectScreenshots) { outcome in
             let text = switch outcome {
             case .copied: "Screenshot copied"
-            case .replacedLast: "Last screenshot replaced. Turn on Collect in the menu to keep several"
+            case .replacedLast: "Screenshot copied. Earlier ones are in Tapsill’s menu"
             case .collected(1): "1 screenshot in the clipboard"
             case .collected(let count): "\(count) screenshots in the clipboard"
             }

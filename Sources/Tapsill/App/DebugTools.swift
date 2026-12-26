@@ -97,6 +97,29 @@ enum DebugTools {
         ScreenshotController.write(samples, to: board)
         print("clipboard items", board.pasteboardItems?.count ?? 0, "images", board.readObjects(forClasses: [NSImage.self])?.count ?? 0,
               "files", board.readObjects(forClasses: [NSURL.self])?.count ?? 0)
+        // Kept screenshots: single ones replace the clipboard but stay, collected ones join, and the oldest make room.
+        let kept = ScreenshotController(pasteboard: board)
+        func add(_ count: Int, collecting: Bool) {
+            for _ in 0..<count {
+                let file = FileManager.default.temporaryDirectory.appending(path: "tapsill-kept-\(UUID().uuidString).png")
+                try! FileManager.default.copyItem(at: samples[0], to: file)
+                kept.add(.init(file)!, collecting: collecting)
+            }
+        }
+        func expect(_ shots: Int, inClipboard: Int) {
+            precondition(kept.shots.count == shots && board.pasteboardItems?.count == inClipboard,
+                         "kept \(kept.shots.count), clipboard \(board.pasteboardItems?.count ?? 0)")
+        }
+        add(2, collecting: false); expect(2, inClipboard: 1)
+        add(2, collecting: true); expect(4, inClipboard: 2)
+        kept.copyAll(); expect(4, inClipboard: 4)
+        add(1, collecting: true); expect(5, inClipboard: 5)
+        kept.endSet(); add(1, collecting: true); expect(6, inClipboard: 1)
+        add(22, collecting: true); expect(20, inClipboard: 20)
+        precondition(kept.shots.allSatisfy { FileManager.default.fileExists(atPath: $0.id.path) })
+        add(1, collecting: false); expect(20, inClipboard: 1)
+        for shot in kept.shots { try? FileManager.default.removeItem(at: shot.id) }
+        print("kept screenshots ok, full screen", ScreenshotController.pointerDisplay())
         board.releaseGlobally()
         // Text recognition on a drawn sample.
         let sample = FileManager.default.temporaryDirectory.appending(path: "tapsill-text.png")
@@ -228,6 +251,7 @@ enum DebugTools {
             CGImageDestinationFinalize(gif)
         }
 
+        ScreenshotController.shared.stage(sampleImages())
         let tabs = PreferencesWindow.makeTabs()
         let window = ActiveWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable, .miniaturizable]
@@ -235,7 +259,7 @@ enum DebugTools {
         window.setContentSize(PreferencesWindow.size)
         window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         window.orderFrontRegardless()
-        for (index, tab) in PreferencesWindow.Tab.allCases.enumerated() where [.map, .gestures, .tutorial].contains(tab) {
+        for (index, tab) in PreferencesWindow.Tab.allCases.enumerated() where [.map, .gestures, .screenshots, .tutorial].contains(tab) {
             tabs.selectedTabViewItemIndex = index
             RunLoop.main.run(until: Date().addingTimeInterval(1))
             if let frame = window.contentView?.superview { save(frame, folder.appending(path: "settings-\(tab).png")) }
@@ -316,6 +340,9 @@ enum DebugTools {
         render(MapTab().environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height).background(.background),
                folder.appending(path: "keys-always-on.png"))
         state.config = Config()
+        render(ScreenshotsTab().environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
+            .background(.background), folder.appending(path: "screenshots-empty.png"))
+        ScreenshotController.shared.stage(sampleImages())
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for tab in PreferencesWindow.Tab.allCases {

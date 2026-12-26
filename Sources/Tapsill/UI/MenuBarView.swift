@@ -51,14 +51,14 @@ struct MenuBarView: View {
             }
             Toggle(isOn: Binding(get: { state.config.collectScreenshots }, set: {
                 state.config.collectScreenshots = $0
-                if !$0 { screenshots.clear() }
+                if !$0 { screenshots.endSet() }
             })) {
                 Text("Collect several screenshots").frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
             .controlSize(.small)
             .help("Each new screenshot joins the ones before it, so one paste gives you all of them.")
-            if !screenshots.collected.isEmpty { collection }
+            if !screenshots.shots.isEmpty { recent }
 
             Divider()
             HStack {
@@ -78,27 +78,21 @@ struct MenuBarView: View {
         .onAppear(perform: state.refresh)
     }
 
-    private var collection: some View {
+    private var recent: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Text("Recent screenshots. Click one to copy it.").font(.subheadline).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(Array(screenshots.collected.enumerated()), id: \.element.id) { index, shot in
-                        Button { ScreenshotController.write([shot.id]) } label: {
-                            Image(nsImage: shot.thumbnail)
-                                .resizable().scaledToFill()
-                                .frame(width: 66, height: 44)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                    ForEach(screenshots.shots.reversed()) { shot in
+                        ScreenshotButton(shot: shot, cornerRadius: 6) {
+                            Image(nsImage: shot.thumbnail).resizable().scaledToFill().frame(width: 66, height: 44)
                         }
-                        .buttonStyle(.plain)
-                        .help("Copy only this one")
-                        .accessibilityLabel("Copy only screenshot \(index + 1)")
                     }
                 }
             }
             .scrollIndicators(.never)
             HStack {
-                Text("Click one to copy only that.").font(.subheadline).foregroundStyle(.secondary)
+                Button("Show Larger…") { open(.screenshots) }
                 Spacer()
                 Button("Copy All") { screenshots.copyAll() }
                 Button("Clear", action: screenshots.clear)
