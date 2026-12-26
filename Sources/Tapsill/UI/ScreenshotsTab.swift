@@ -23,7 +23,7 @@ struct ScreenshotsTab: View {
                 }
                 Divider()
                 HStack {
-                    Text("Click one to copy it. The last \(ScreenshotController.limit) are kept until you quit Tapsill.")
+                    Text("Click to copy one, ⌘-click to pick several. The last \(ScreenshotController.limit) are kept until you quit.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
                     Button("Copy All") { screenshots.copyAll() }
@@ -31,6 +31,12 @@ struct ScreenshotsTab: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 12)
+            }
+            .task(id: screenshots.inClipboard) {
+                while !Task.isCancelled, !screenshots.inClipboard.isEmpty {
+                    screenshots.checkClipboard()
+                    try? await Task.sleep(for: .seconds(0.5))
+                }
             }
         }
     }
@@ -58,41 +64,45 @@ private struct LargeThumbnail: View {
     }
 }
 
-/// Copies one screenshot, and shows for a moment that it did.
+/// Copies one screenshot, or picks several with ⌘ or ⇧. A tick marks what a paste would give.
 struct ScreenshotButton<Content: View>: View {
     let shot: ScreenshotController.Shot
     let cornerRadius: CGFloat
     @ViewBuilder let content: Content
-    @State private var copies = 0
-    @State private var justCopied = false
+    private var toggleTitle: String { isInClipboard ? "Remove from Clipboard" : "Add to Clipboard" }
+    private var isInClipboard: Bool { ScreenshotController.shared.inClipboard.contains(shot.id) }
 
     var body: some View {
         Button {
-            ScreenshotController.write([shot.id])
-            copies += 1
+            if NSApp.currentEvent?.modifierFlags.isDisjoint(with: [.command, .shift]) == false {
+                ScreenshotController.shared.toggle(shot)
+            } else {
+                ScreenshotController.shared.copy([shot.id])
+            }
         } label: {
             content
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .overlay {
-                    if justCopied {
-                        Image(systemName: "checkmark.circle.fill").font(.title2)
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .strokeBorder(isInClipboard ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.separator), lineWidth: isInClipboard ? 2 : 1)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if isInClipboard {
+                        Image(systemName: "checkmark.circle.fill").font(.title3)
                             .foregroundStyle(.white, Color.accentColor)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(.black.opacity(0.35))
+                            .padding(5)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.separator))
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
         }
         .buttonStyle(.plain)
-        .help("Copy only this one")
-        .accessibilityLabel("Copy screenshot from \(shot.taken.formatted(date: .omitted, time: .standard))")
-        .accessibilityValue(justCopied ? "Copied" : "")
-        .task(id: copies) {
-            guard copies > 0 else { return }
-            justCopied = true
-            try? await Task.sleep(for: .seconds(1.2))
-            if !Task.isCancelled { justCopied = false }
+        .help("Click to copy only this one. ⌘-click to add or remove it.")
+        .contextMenu {
+            Button("Copy Only This One") { ScreenshotController.shared.copy([shot.id]) }
+            Button(toggleTitle) { ScreenshotController.shared.toggle(shot) }
         }
+        .accessibilityLabel("Copy screenshot from \(shot.taken.formatted(date: .omitted, time: .standard))")
+        .accessibilityValue(isInClipboard ? "In the clipboard" : "")
+        .accessibilityAction(named: Text(toggleTitle)) { ScreenshotController.shared.toggle(shot) }
     }
 }

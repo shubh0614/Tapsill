@@ -107,7 +107,7 @@ enum DebugTools {
             }
         }
         func expect(_ shots: Int, inClipboard: Int) {
-            precondition(kept.shots.count == shots && board.pasteboardItems?.count == inClipboard,
+            precondition(kept.shots.count == shots && board.pasteboardItems?.count == inClipboard && kept.inClipboard.count == inClipboard,
                          "kept \(kept.shots.count), clipboard \(board.pasteboardItems?.count ?? 0)")
         }
         add(2, collecting: false); expect(2, inClipboard: 1)
@@ -118,7 +118,12 @@ enum DebugTools {
         add(22, collecting: true); expect(20, inClipboard: 20)
         precondition(kept.shots.allSatisfy { FileManager.default.fileExists(atPath: $0.id.path) })
         add(1, collecting: false); expect(20, inClipboard: 1)
+        kept.copy([kept.shots[3].id]); kept.checkClipboard()
+        precondition(kept.inClipboard == [kept.shots[3].id])
+        board.clearContents(); kept.checkClipboard()   // another app copies something
+        precondition(kept.inClipboard.isEmpty)
         for shot in kept.shots { try? FileManager.default.removeItem(at: shot.id) }
+        clickScreenshots()
         print("kept screenshots ok, full screen", ScreenshotController.pointerDisplay())
         board.releaseGlobally()
         // Text recognition on a drawn sample.
@@ -199,6 +204,57 @@ enum DebugTools {
         TouchEngine.shared.stop()
     }
 
+    /// Clicks the real buttons in the Screenshots tab and the menu, and compares the clipboard with the ticks.
+    private static func clickScreenshots() {
+        let shared = ScreenshotController.shared, board = NSPasteboard(name: .init("com.tapsill.clicks"))
+        shared.stage(sampleImages())
+        let files = shared.shots.map(\.id)   // oldest first; shown newest first
+        func check(_ step: String, _ expected: [Int]) {
+            let pasted = (board.pasteboardItems ?? []).compactMap { $0.string(forType: .fileURL) }
+            precondition(pasted == expected.map { files[$0].absoluteString } && shared.inClipboard == Set(expected.map { files[$0] }),
+                         "\(step): pasted \(pasted), ticked \(shared.inClipboard)")
+            precondition((board.pasteboardItems ?? []).allSatisfy { $0.data(forType: .png).flatMap(NSImage.init(data:)) != nil }, step)
+            print("click ok:", step)
+        }
+        func open(_ view: some View) -> (CGFloat, CGFloat, NSEvent.ModifierFlags) -> Void {
+            let host = NSHostingView(rootView: view.environment(AppState.shared))
+            let window = ActiveWindow(contentRect: .init(origin: .init(x: -5000, y: -5000), size: host.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            return { x, y, flags in
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    NSApp.postEvent(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: host.bounds.height - y), modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                                       windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false)
+                }
+                let end = Date().addingTimeInterval(0.4)
+                while Date() < end {
+                    if let event = NSApp.nextEvent(matching: .any, until: end, inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+                }
+            }
+        }
+        let tab = open(ScreenshotsTab().frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height))
+        tab(156, 105, []); check("tab, newest", [2])
+        tab(444, 105, []); check("tab, another replaces it", [1])
+        tab(156, 311, .command); check("tab, ⌘ adds", [0, 1])
+        tab(156, 105, .shift); check("tab, ⇧ adds", [0, 1, 2])
+        tab(444, 105, .command); check("tab, ⌘ removes", [0, 2])
+        tab(156, 105, []); check("tab, plain click starts over", [2])
+        tab(156, 105, .command); check("tab, removing the last empties", [])
+        tab(490, 618, []); check("tab, Copy All", [0, 1, 2])
+        board.clearContents(); board.setString("other", forType: .string)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        precondition(shared.inClipboard.isEmpty, "tick stayed after another app copied")
+        tab(444, 105, .command); check("tab, ⌘ after another app copied", [1])
+        let menu = open(MenuBarView())
+        let height = NSHostingView(rootView: MenuBarView().environment(AppState.shared)).fittingSize.height
+        menu(48, height - 111, []); check("menu, newest", [2])
+        menu(196, height - 111, .command); check("menu, ⌘ adds", [0, 2])
+        shared.stage([])
+        board.releaseGlobally()
+    }
+
     private static func sampleImages() -> [URL] {
         [NSColor.systemOrange, .systemTeal, .systemIndigo].enumerated().map { index, color in
             let image = NSImage(size: NSSize(width: 330, height: 220), flipped: false) { rect in
@@ -252,6 +308,7 @@ enum DebugTools {
         }
 
         ScreenshotController.shared.stage(sampleImages())
+        ScreenshotController.shared.stageCopied(2)
         let tabs = PreferencesWindow.makeTabs()
         let window = ActiveWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable, .miniaturizable]
@@ -343,6 +400,7 @@ enum DebugTools {
         render(ScreenshotsTab().environment(state).frame(width: PreferencesWindow.size.width, height: PreferencesWindow.size.height)
             .background(.background), folder.appending(path: "screenshots-empty.png"))
         ScreenshotController.shared.stage(sampleImages())
+        ScreenshotController.shared.stageCopied(2)
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             NSApp.appearance = NSAppearance(named: look)
             for tab in PreferencesWindow.Tab.allCases {

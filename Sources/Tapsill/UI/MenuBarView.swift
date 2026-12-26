@@ -80,7 +80,7 @@ struct MenuBarView: View {
 
     private var recent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Recent screenshots. Click one to copy it.").font(.subheadline).foregroundStyle(.secondary)
+            Text("Click to copy one, ⌘-click to pick several.").font(.subheadline).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(screenshots.shots.reversed()) { shot in
@@ -99,6 +99,7 @@ struct MenuBarView: View {
             }
             .controlSize(.small)
         }
+        .onAppear(perform: screenshots.checkClipboard)
     }
 
     private func notice(_ text: String, _ symbol: String) -> some View {

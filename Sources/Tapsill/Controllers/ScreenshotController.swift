@@ -6,7 +6,12 @@ import Vision
 /// When collecting, each new one joins the earlier ones, so a single paste gives them all.
 @MainActor @Observable
 final class ScreenshotController {
+    #if DEBUG
+    /// The checks press real buttons, which mustn't change this Mac's own clipboard.
+    static let shared = ScreenshotController(pasteboard: CommandLine.arguments.contains("--probe") ? NSPasteboard(name: .init("com.tapsill.clicks")) : .general)
+    #else
     static let shared = ScreenshotController()
+    #endif
 
     struct Shot: Identifiable {
         let id: URL
@@ -27,6 +32,9 @@ final class ScreenshotController {
 
     /// Oldest first.
     private(set) var shots: [Shot] = []
+    /// The ones a paste would give right now, as of the last check.
+    private(set) var inClipboard: Set<URL> = []
+    @ObservationIgnored private var marked = -1
     /// How many of the latest shots are pasted together.
     @ObservationIgnored private(set) var setCount = 0
     @ObservationIgnored private let pasteboard: NSPasteboard
@@ -136,12 +144,13 @@ final class ScreenshotController {
             pasteboard.clearContents()
             pasteboard.setData(data, forType: .png)
             lastSingle = pasteboard.changeCount
+            mark([shot.id])
             return
         }
         setCount += 1
         // Usually the rest of the set is still in the clipboard, so only the new one has to be sent.
         if setCount <= Self.limit, setCount > 1, pasteboard.changeCount == lastSet,
-           let item = Self.item(shot.id), pasteboard.writeObjects([item]) { return }
+           let item = Self.item(shot.id), pasteboard.writeObjects([item]) { return mark(shots.suffix(setCount).map(\.id)) }
         setCount = min(setCount, Self.limit)
         copySet()
     }
@@ -153,8 +162,34 @@ final class ScreenshotController {
     }
 
     private func copySet() {
-        Self.write(shots.suffix(setCount).map(\.id), to: pasteboard)
+        copy(shots.suffix(setCount).map(\.id))
         lastSet = pasteboard.changeCount
+    }
+
+    func copy(_ files: [URL]) {
+        if Self.write(files, to: pasteboard) { mark(files) }
+    }
+
+    /// Adds one to those in the clipboard, or takes it out. They paste oldest first.
+    func toggle(_ shot: Shot) {
+        checkClipboard()   // never adds to, or empties, what another app copied
+        let chosen = inClipboard.symmetricDifference([shot.id])
+        if chosen.isEmpty {
+            pasteboard.clearContents()
+            mark([])
+        } else {
+            copy(shots.map(\.id).filter(chosen.contains))
+        }
+    }
+
+    private func mark(_ files: [URL]) {
+        inClipboard = Set(files)
+        marked = pasteboard.changeCount
+    }
+
+    /// Something else may have been copied since; macOS sends no notification about that.
+    func checkClipboard() {
+        if !inClipboard.isEmpty, pasteboard.changeCount != marked { inClipboard = [] }
     }
 
     /// The next collected screenshot starts a new set.
@@ -163,16 +198,18 @@ final class ScreenshotController {
     /// Forgets the screenshots and deletes their files. The clipboard itself is left alone.
     func clear() {
         shots = []
+        inClipboard = []
         setCount = 0
         try? FileManager.default.removeItem(at: Self.folder)
     }
 
     /// One item per image, each as picture data and as a file, because apps differ in which they accept.
-    static func write(_ files: [URL], to pasteboard: NSPasteboard = .general) {
+    @discardableResult
+    static func write(_ files: [URL], to pasteboard: NSPasteboard) -> Bool {
         let items = files.compactMap(item)
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else { return false }
         pasteboard.clearContents()
-        pasteboard.writeObjects(items)
+        return pasteboard.writeObjects(items)
     }
 
     private static func item(_ file: URL) -> NSPasteboardItem? {
@@ -185,5 +222,7 @@ final class ScreenshotController {
 
     #if DEBUG
     func stage(_ files: [URL]) { shots = files.compactMap(Shot.init) }
+    /// Shows ticks without touching the clipboard.
+    func stageCopied(_ count: Int) { mark(shots.suffix(count).map(\.id)) }
     #endif
 }

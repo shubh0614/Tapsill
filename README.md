@@ -107,7 +107,7 @@ Normally each screenshot replaces the last one in the clipboard. Turn on **Colle
 
 ### Copy a screenshot again
 
-Tapsill keeps your last 20 screenshots, whether or not you collect them. Click one in the menu to copy just that one. **Show Larger…** opens them in a window that stays open while you paste them elsewhere one at a time.
+Tapsill keeps your last 20 screenshots, whether or not you collect them. Click one in the menu to copy just that one, or ⌘-click to pick several and paste them together. A tick shows what is in the clipboard. **Show Larger…** opens them in a window that stays open while you paste them elsewhere one at a time.
 
 <img src="docs/images/settings-screenshots.png" width="600" alt="Screenshots tab with a grid of recent screenshots">
 
