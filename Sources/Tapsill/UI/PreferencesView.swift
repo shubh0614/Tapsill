@@ -398,7 +398,10 @@ struct GeneralTab: View {
                 }
             }
             Section {
-                Toggle("Open at login", isOn: $state.launchAtLogin)
+                Toggle(isOn: $state.launchAtLogin) {
+                    Text("Open at login")
+                    Text("Tapsill keeps running in the menu bar when you close this window.")
+                }
             }
             Section("Settings file") {
                 HStack {

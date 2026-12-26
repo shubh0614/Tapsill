@@ -36,10 +36,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ProcessInfo.processInfo.disableAutomaticTermination("Menu bar app")
         AppState.shared.start()
         AppState.shared.turnOnLaunchAtLoginOnce()
-        if !Permissions.accessibility { PreferencesWindow.show(.general) }
+        // macOS quits and reopens an app that was just given Screen Recording. Without a window, it would seem to have closed.
+        let quit = UserDefaults.standard.object(forKey: Self.lastQuit) as? Date
+        let reopened = quit.map { (0..<15).contains(-$0.timeIntervalSinceNow) } ?? false
+        if reopened || !Permissions.accessibility { PreferencesWindow.show(.general) }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { AppState.shared.stop() }
+    private static let lastQuit = "lastQuit"
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AppState.shared.stop()
+        UserDefaults.standard.set(Date(), forKey: Self.lastQuit)
+    }
 
     /// Opening the app again from Finder is a natural way to look for its settings.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
